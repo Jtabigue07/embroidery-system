@@ -1,389 +1,682 @@
-import axios from 'axios';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { isAxiosError } from 'axios';
+import { useFocusEffect, useRouter } from 'expo-router';
+import * as Network from 'expo-network';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  Alert,
   ActivityIndicator,
   FlatList,
+  Image,
   Pressable,
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
-import DesignCard from '../../../components/DesignCard';
-import FilterModal from '../../../components/FilterModal';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAuth } from '../../../context/AuthContext';
 import {
-  Design,
-  DesignFilters,
   getDesigns,
+  getDesignsFromCache,
+  saveDesignsToCache,
+  type Design,
 } from '../../../services/designService';
+import { getSwatchColor } from '../../../utils/designColors';
+import { theme } from '../../../constants/theme';
+
+const PAGE_SIZE = 6;
+
+const getErrorMessage = (error: unknown) =>
+  isAxiosError<{ message?: string }>(error)
+    ? error.response?.data?.message ||
+      'Unable to load designs. Check your connection and try again.'
+    : error instanceof Error
+      ? error.message
+      : 'Unable to load designs. Please try again.';
 
 export default function CatalogScreen() {
   const router = useRouter();
+  const { user } = useAuth();
+  const { width: viewportWidth } = useWindowDimensions();
+  const cardWidth = Math.floor(
+    (viewportWidth - theme.spacing.md * 2 - theme.spacing.xs) / 2
+  );
   const [designs, setDesigns] = useState<Design[]>([]);
-  const [color, setColor] = useState('');
-  const [sort, setSort] = useState<DesignFilters['sort']>();
-  const [isFilterVisible, setIsFilterVisible] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [loadMoreError, setLoadMoreError] = useState('');
+  const [showingOfflineCache, setShowingOfflineCache] = useState(false);
   const requestId = useRef(0);
+  const hasMoreRef = useRef(true);
+  const loadingMoreRef = useRef(false);
+  const isRefreshingRef = useRef(false);
 
   const loadDesigns = useCallback(async (refresh = false) => {
     const currentRequestId = ++requestId.current;
+    isRefreshingRef.current = refresh;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    setLoadMoreError('');
     if (refresh) {
       setIsRefreshing(true);
     } else {
-      setIsLoading(true);
+      setLoading(true);
     }
     setErrorMessage('');
 
     try {
-      const results = await getDesigns({
-        color: color.trim() || undefined,
-        sort,
-      });
-      if (currentRequestId === requestId.current) {
-        setDesigns(results);
-      }
-    } catch (error) {
+      const result = await getDesigns({ page: 1, limit: PAGE_SIZE });
       if (currentRequestId !== requestId.current) return;
 
-      if (axios.isAxiosError<{ message?: string }>(error)) {
-        setErrorMessage(
-          error.response?.data?.message ||
-            'Unable to load designs. Check your connection and try again.'
-        );
-      } else {
-        setErrorMessage(
-          error instanceof Error ? error.message : 'Unable to load designs.'
-        );
+      try {
+        await saveDesignsToCache(result.designs);
+      } catch (cacheError) {
+        console.warn('Unable to cache catalog designs:', cacheError);
+      }
+
+      if (currentRequestId === requestId.current) {
+        setDesigns(result.designs);
+        setPage(result.page);
+        setShowingOfflineCache(false);
+        const moreAvailable = result.page < result.totalPages;
+        hasMoreRef.current = moreAvailable;
+        setHasMore(moreAvailable);
+      }
+    } catch (error) {
+      if (currentRequestId === requestId.current) {
+        try {
+          const cachedDesigns = await getDesignsFromCache();
+          if (currentRequestId !== requestId.current) return;
+
+          hasMoreRef.current = false;
+          setHasMore(false);
+          if (cachedDesigns.length > 0) {
+            setDesigns(cachedDesigns);
+            setPage(1);
+            setShowingOfflineCache(true);
+            setErrorMessage('');
+          } else {
+            setShowingOfflineCache(false);
+            setErrorMessage(getErrorMessage(error));
+          }
+        } catch (cacheError) {
+          if (currentRequestId === requestId.current) {
+            setHasMore(false);
+            hasMoreRef.current = false;
+            setShowingOfflineCache(false);
+            setErrorMessage(
+              `${getErrorMessage(error)} Cached designs could not be loaded: ${
+                cacheError instanceof Error
+                  ? cacheError.message
+                  : 'Unknown cache error.'
+              }`
+            );
+          }
+        }
       }
     } finally {
       if (currentRequestId === requestId.current) {
-        setIsLoading(false);
+        setLoading(false);
+        isRefreshingRef.current = false;
         setIsRefreshing(false);
       }
     }
-  }, [color, sort]);
+  }, []);
 
-  useEffect(() => {
-    void loadDesigns();
+  const loadMoreDesigns = useCallback(async () => {
+    if (
+      loadingMoreRef.current ||
+      !hasMoreRef.current ||
+      !hasMore ||
+      loading ||
+      isRefreshing ||
+      isRefreshingRef.current
+    ) {
+      return;
+    }
+
+    const currentRequestId = requestId.current;
+    const nextPage = page + 1;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setLoadMoreError('');
+
+    try {
+      const result = await getDesigns({ page: nextPage, limit: PAGE_SIZE });
+      if (currentRequestId !== requestId.current) return;
+
+      setDesigns((currentDesigns) => {
+        const existingIds = new Set(currentDesigns.map((design) => design._id));
+        return [
+          ...currentDesigns,
+          ...result.designs.filter((design) => !existingIds.has(design._id)),
+        ];
+      });
+      setPage(result.page);
+      const moreAvailable = result.page < result.totalPages;
+      hasMoreRef.current = moreAvailable;
+      setHasMore(moreAvailable);
+    } catch (error) {
+      if (currentRequestId === requestId.current) {
+        try {
+          const cachedDesigns = await getDesignsFromCache();
+          if (currentRequestId !== requestId.current) return;
+
+          if (cachedDesigns.length > 0) {
+            setDesigns(cachedDesigns);
+            setPage(1);
+            hasMoreRef.current = false;
+            setHasMore(false);
+            setShowingOfflineCache(true);
+            setLoadMoreError('');
+          } else {
+            setLoadMoreError(getErrorMessage(error));
+          }
+        } catch (cacheError) {
+          if (currentRequestId === requestId.current) {
+            setLoadMoreError(
+              `${getErrorMessage(error)} Cached designs could not be loaded: ${
+                cacheError instanceof Error
+                  ? cacheError.message
+                  : 'Unknown cache error.'
+              }`
+            );
+          }
+        }
+      }
+    } finally {
+      if (currentRequestId === requestId.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, [hasMore, isRefreshing, loading, page]);
+
+  const handleRefresh = useCallback(async () => {
+    try {
+      const networkState = await Network.getNetworkStateAsync();
+      if (
+        networkState.isConnected === false ||
+        networkState.isInternetReachable === false
+      ) {
+        Alert.alert('Offline', 'Cannot refresh while offline.');
+        return;
+      }
+
+      await loadDesigns(true);
+    } catch (error) {
+      Alert.alert(
+        'Unable to check connection',
+        error instanceof Error ? error.message : 'Please try again.'
+      );
+    }
   }, [loadDesigns]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadDesigns();
+
+      return () => {
+        requestId.current += 1;
+      };
+    }, [loadDesigns])
+  );
+
+  const visibleDesigns = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    if (!normalizedQuery) return designs;
+
+    return designs.filter(
+      (design) =>
+        design.title.toLowerCase().includes(normalizedQuery) ||
+        String(design.stitchCount).includes(normalizedQuery)
+    );
+  }, [designs, query]);
 
   const openDesign = (design: Design) => {
     router.push(`/(user)/design/${design._id}`);
   };
 
-  const applyFilters = (filters: DesignFilters) => {
-    setColor(filters.color || '');
-    setSort(filters.sort);
-  };
-
-  const toggleSort = () => {
-    setSort((currentSort) =>
-      currentSort === 'asc' ? 'desc' : 'asc'
-    );
-  };
-
-  const removeColor = () => setColor('');
-  const removeSort = () => setSort(undefined);
-  const hasActiveFilters = Boolean(color || sort);
-
-  if (isLoading) {
-    return (
-      <View style={styles.stateContainer}>
-        <ActivityIndicator size="large" color="#2E7D32" />
-        <Text style={styles.stateText}>Loading designs...</Text>
+  const renderDesign = ({ item }: { item: Design }) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`View ${item.title}`}
+      onPress={() => openDesign(item)}
+      style={({ pressed }) => [
+        styles.designCard,
+        { width: cardWidth },
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={styles.imageFrame}>
+        {item.imageUrl ? (
+          <Image
+            source={{ uri: item.imageUrl }}
+            style={styles.designImage}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[styles.designImage, styles.imagePlaceholder]}>
+            <Feather
+              name="image"
+              size={28}
+              color={theme.colors.primary}
+            />
+          </View>
+        )}
       </View>
-    );
-  }
+      <View style={styles.designInfo}>
+        <Text style={styles.designTitle} numberOfLines={1}>
+          {item.title}
+        </Text>
+        <Text style={styles.stitchCount}>
+          {item.stitchCount.toLocaleString()} stitches
+        </Text>
+        <Text style={styles.dimensions}>
+          {item.width} × {item.height} mm
+        </Text>
+        <View style={styles.swatches}>
+          {item.colorGuide.slice(0, 5).map((color, index) => (
+            <View
+              key={`${color.code}-${index}`}
+              accessibilityLabel={color.colorName}
+              style={[
+                styles.swatch,
+                { backgroundColor: getSwatchColor(color) },
+                color.hexCode?.toUpperCase() === '#FFFFFF' &&
+                  styles.whiteSwatch,
+              ]}
+            />
+          ))}
+          {item.colorGuide.length > 5 ? (
+            <Text style={styles.moreColors}>
+              +{item.colorGuide.length - 5}
+            </Text>
+          ) : item.colorGuide.length === 0 ? (
+            <Text style={styles.noColors}>No colors listed</Text>
+          ) : null}
+        </View>
+      </View>
+    </Pressable>
+  );
 
-  if (errorMessage && designs.length === 0) {
-    return (
-      <View style={styles.stateContainer}>
-        <Text style={styles.stateText}>{errorMessage}</Text>
+  const listHeader = (
+    <View style={styles.header}>
+      <View style={styles.titleRow}>
+        <View style={styles.titleText}>
+          <Text style={styles.heading}>Catalog</Text>
+          <Text style={styles.greeting}>
+            Hi, {user?.email || 'there'}
+          </Text>
+        </View>
         <Pressable
           accessibilityRole="button"
-          onPress={() => void loadDesigns()}
-          style={styles.retryButton}
+          accessibilityLabel="Open profile"
+          onPress={() => router.push('/(user)/profile')}
+          style={({ pressed }) => [
+            styles.profileButton,
+            pressed && styles.pressed,
+          ]}
         >
-          <Text style={styles.retryText}>Try again</Text>
+          <Feather
+            name="user"
+            size={20}
+            color={theme.colors.primary}
+          />
         </Pressable>
       </View>
-    );
-  }
+
+      <View style={styles.searchBar}>
+        <Feather
+          name="search"
+          size={19}
+          color={theme.colors.primary}
+        />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search designs"
+          placeholderTextColor={theme.colors.stone}
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="search"
+          accessibilityLabel="Search catalog"
+          style={styles.searchInput}
+        />
+        {query ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+            onPress={() => setQuery('')}
+            hitSlop={8}
+          >
+            <Feather name="x-circle" size={18} color={theme.colors.stone} />
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  );
 
   return (
-    <>
-      <FlatList
-        style={styles.list}
-        contentContainerStyle={[
-          styles.listContent,
-          designs.length === 0 && styles.emptyListContent,
-        ]}
-        data={designs}
-        keyExtractor={(item) => item._id}
-        renderItem={({ item }) => (
-          <DesignCard design={item} onPress={() => openDesign(item)} />
-        )}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={() => void loadDesigns(true)}
-            tintColor="#2E7D32"
-            colors={['#2E7D32']}
-          />
-        }
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <View style={styles.headerRow}>
-              <View style={styles.headerText}>
-                <Text style={styles.heading}>Embroidery Designs</Text>
-                <Text style={styles.subtitle}>Browse the design collection</Text>
-              </View>
-              <View style={styles.countBadge}>
-                <Text style={styles.countText}>{designs.length}</Text>
-              </View>
-            </View>
-
-            <View style={styles.actionsRow}>
+    <View style={styles.root}>
+      <SafeAreaView edges={['top']} style={styles.safeArea}>
+        {showingOfflineCache ? (
+          <View style={styles.offlineBanner}>
+            <Text style={styles.offlineBannerText}>
+              Offline Mode: Showing cached designs
+            </Text>
+          </View>
+        ) : null}
+        <FlatList
+          data={visibleDesigns}
+          numColumns={2}
+          columnWrapperStyle={styles.columnWrapper}
+          keyExtractor={(item) => item._id}
+          renderItem={renderDesign}
+          ListHeaderComponent={listHeader}
+          contentContainerStyle={[
+            styles.listContent,
+            visibleDesigns.length === 0 && styles.emptyListContent,
+          ]}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => void handleRefresh()}
+              tintColor={theme.colors.primary}
+              colors={[theme.colors.primary]}
+            />
+          }
+          onEndReached={() => void loadMoreDesigns()}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            loadingMore ? (
+              <ActivityIndicator
+                size="small"
+                color={theme.colors.primary}
+                style={styles.loadMoreIndicator}
+              />
+            ) : loadMoreError ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Open filters"
-                onPress={() => setIsFilterVisible(true)}
-                style={styles.actionButton}
+                onPress={() => void loadMoreDesigns()}
+                style={styles.footerMessage}
               >
-                <Text style={styles.actionButtonText}>Filter</Text>
-                {hasActiveFilters ? <View style={styles.activeDot} /> : null}
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  sort === 'asc'
-                    ? 'Sort by stitch count low to high'
-                    : sort === 'desc'
-                      ? 'Sort by stitch count high to low'
-                      : 'Sort by stitch count'
-                }
-                onPress={toggleSort}
-                style={styles.actionButton}
-              >
-                <Text style={styles.actionButtonText}>
-                  Sort {sort === 'asc' ? '↑' : sort === 'desc' ? '↓' : '↕'}
+                <Text style={styles.footerError}>
+                  {loadMoreError} Tap to retry.
                 </Text>
               </Pressable>
-            </View>
-
-            {color || sort ? (
-              <View style={styles.chipsRow}>
-                {color ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Remove color filter ${color}`}
-                    onPress={removeColor}
-                    style={styles.chip}
-                  >
-                    <Text style={styles.chipText}>Color: {color}</Text>
-                    <Text style={styles.chipRemove}>×</Text>
-                  </Pressable>
-                ) : null}
-                {sort ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Remove sort"
-                    onPress={removeSort}
-                    style={styles.chip}
-                  >
-                    <Text style={styles.chipText}>
-                      Sort: {sort === 'asc' ? 'Asc' : 'Desc'}
-                    </Text>
-                    <Text style={styles.chipRemove}>×</Text>
-                  </Pressable>
-                ) : null}
+            ) : errorMessage && designs.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void loadDesigns(true)}
+                style={styles.footerMessage}
+              >
+                <Text style={styles.footerError}>
+                  {errorMessage} Tap to retry.
+                </Text>
+              </Pressable>
+            ) : undefined
+          }
+          ListEmptyComponent={
+            loading ? (
+              <View style={styles.stateContainer}>
+                <ActivityIndicator
+                  size="large"
+                  color={theme.colors.primary}
+                />
+                <Text style={styles.stateText}>Loading designs...</Text>
               </View>
-            ) : null}
-
-            {errorMessage ? (
-              <Text style={styles.refreshError}>{errorMessage}</Text>
-            ) : null}
-          </View>
-        }
-        ListEmptyComponent={
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>🧵</Text>
-            <Text style={styles.emptyTitle}>
-              {hasActiveFilters ? 'No matching designs' : 'No designs yet'}
-            </Text>
-            <Text style={styles.emptyMessage}>
-              {hasActiveFilters
-                ? 'Try removing a filter to see more designs.'
-                : 'New embroidery designs will appear here.'}
-            </Text>
-          </View>
-        }
-      />
-
-      <FilterModal
-        visible={isFilterVisible}
-        onClose={() => setIsFilterVisible(false)}
-        onApply={applyFilters}
-        initialFilters={{ color, sort }}
-      />
-    </>
+            ) : errorMessage ? (
+              <View style={styles.stateContainer}>
+                <Text style={styles.stateText}>{errorMessage}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void loadDesigns()}
+                  style={styles.retryButton}
+                >
+                  <Text style={styles.retryText}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={styles.stateContainer}>
+                <Text style={styles.emptyTitle}>No designs found</Text>
+                <Text style={styles.emptyMessage}>
+                  {query.trim()
+                    ? 'Try another search.'
+                    : 'New embroidery designs will appear here.'}
+                </Text>
+              </View>
+            )
+          }
+        />
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: {
+  root: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: theme.colors.surfaceSoft,
+  },
+  safeArea: {
+    flex: 1,
+  },
+  offlineBanner: {
+    alignItems: 'center',
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.hairline,
+    backgroundColor: theme.colors.surface,
+  },
+  offlineBannerText: {
+    color: theme.colors.primary,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.caption,
   },
   listContent: {
-    padding: 16,
-    paddingBottom: 28,
+    paddingHorizontal: theme.spacing.md,
+    paddingBottom: 112,
   },
   emptyListContent: {
     flexGrow: 1,
   },
   header: {
-    marginBottom: 18,
+    paddingTop: theme.spacing.md,
+    paddingBottom: theme.spacing.lg,
   },
-  headerRow: {
+  titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginBottom: theme.spacing.lg,
   },
-  headerText: {
+  titleText: {
     flex: 1,
   },
   heading: {
-    color: '#222222',
-    fontSize: 23,
-    fontWeight: '700',
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.bold,
+    fontSize: theme.fontSizes.heading3,
   },
-  subtitle: {
-    marginTop: 5,
-    color: '#6A6A6A',
-    fontSize: 14,
+  greeting: {
+    marginTop: theme.spacing.xxs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
   },
-  countBadge: {
-    minWidth: 38,
-    height: 38,
+  profileButton: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: 12,
-    borderRadius: 19,
-    backgroundColor: '#E5F2E6',
-  },
-  countText: {
-    color: '#2E7D32',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 16,
-  },
-  actionButton: {
-    minWidth: 104,
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
+    borderRadius: theme.radius.full,
     borderWidth: 1,
-    borderColor: '#DADADA',
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
+    borderColor: theme.colors.primarySoft,
+    backgroundColor: theme.colors.canvas,
   },
-  actionButtonText: {
-    color: '#2E7D32',
-    fontSize: 14,
-    fontWeight: '700',
+  pressed: {
+    opacity: 0.75,
   },
-  activeDot: {
-    width: 7,
-    height: 7,
-    marginLeft: 7,
-    borderRadius: 4,
-    backgroundColor: '#2E7D32',
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
-  },
-  chip: {
+  searchBar: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingLeft: 11,
-    paddingRight: 8,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#E5F2E6',
+    gap: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.hairline,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.surface,
   },
-  chipText: {
-    color: '#2E7D32',
-    fontSize: 12,
-    fontWeight: '600',
+  searchInput: {
+    flex: 1,
+    minHeight: 46,
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
   },
-  chipRemove: {
-    marginLeft: 7,
-    color: '#2E7D32',
-    fontSize: 17,
-    lineHeight: 18,
+  columnWrapper: {
+    gap: theme.spacing.xs,
   },
-  refreshError: {
-    marginTop: 12,
-    color: '#B3261E',
-    fontSize: 13,
+  designCard: {
+    minWidth: 0,
+    marginBottom: theme.spacing.sm,
+    padding: theme.spacing.sm,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.canvas,
+    borderWidth: 1,
+    borderColor: theme.colors.primarySoft,
+    shadowColor: theme.colors.ink,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
+    elevation: 2,
+  },
+  imageFrame: {
+    width: '100%',
+    aspectRatio: 1,
+    overflow: 'hidden',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.surface,
+  },
+  designImage: {
+    width: '100%',
+    height: '100%',
+    backgroundColor: theme.colors.surface,
+  },
+  imagePlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  designInfo: {
+    paddingTop: theme.spacing.sm,
+  },
+  designTitle: {
+    minHeight: 20,
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.bodySmall,
+    lineHeight: 20,
+  },
+  stitchCount: {
+    minHeight: 18,
+    marginTop: theme.spacing.xxs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.micro,
+  },
+  dimensions: {
+    minHeight: 18,
+    marginTop: theme.spacing.xxs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.micro,
+  },
+  swatches: {
+    height: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: theme.spacing.xs,
+  },
+  swatch: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: theme.colors.hairline,
+  },
+  whiteSwatch: {
+    borderColor: theme.colors.steel,
+  },
+  moreColors: {
+    marginLeft: 1,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.microUppercase,
+  },
+  noColors: {
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.micro,
   },
   stateContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 28,
-    backgroundColor: '#F5F5F5',
+    padding: theme.spacing.xl,
   },
   stateText: {
     marginTop: 12,
-    color: '#555555',
-    fontSize: 15,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
+    textAlign: 'center',
+  },
+  emptyTitle: {
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.body,
+    textAlign: 'center',
+  },
+  emptyMessage: {
+    marginTop: theme.spacing.xs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
     textAlign: 'center',
   },
   retryButton: {
-    marginTop: 18,
-    paddingHorizontal: 22,
-    paddingVertical: 11,
-    borderRadius: 8,
-    backgroundColor: '#2E7D32',
+    marginTop: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.primary,
   },
   retryText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
+    color: theme.colors.onPrimary,
+    fontFamily: theme.fonts.medium,
   },
-  emptyState: {
-    flex: 1,
+  loadMoreIndicator: {
+    paddingVertical: theme.spacing.lg,
+  },
+  footerMessage: {
     alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
+    paddingVertical: theme.spacing.md,
   },
-  emptyIcon: {
-    marginBottom: 12,
-    fontSize: 42,
-  },
-  emptyTitle: {
-    color: '#333333',
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  emptyMessage: {
-    marginTop: 7,
-    color: '#6A6A6A',
-    fontSize: 14,
+  footerError: {
+    color: theme.colors.brandError,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.caption,
     textAlign: 'center',
   },
 });

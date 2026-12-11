@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -7,9 +7,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from 'expo-router';
 import axios from 'axios';
+import AdminHeader from '../../../../components/AdminHeader';
 import DesignForm from '../../../../components/DesignForm';
+import { theme } from '../../../../constants/theme';
 import {
   getDesignById,
   updateDesign,
@@ -24,8 +30,10 @@ export default function EditDesignScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const requestId = useRef(0);
 
   const loadDesign = useCallback(async () => {
+    const currentRequestId = ++requestId.current;
     if (!designId) {
       setError('Design ID is missing.');
       setLoading(false);
@@ -35,20 +43,33 @@ export default function EditDesignScreen() {
     setLoading(true);
     setError('');
     try {
-      setDesign(await getDesignById(designId));
+      const result = await getDesignById(designId);
+      if (requestId.current === currentRequestId) {
+        setDesign(result);
+      }
     } catch (requestError) {
       const message = axios.isAxiosError<{ message?: string }>(requestError)
         ? requestError.response?.data?.message
         : undefined;
-      setError(message || 'Unable to load this design.');
+      if (requestId.current === currentRequestId) {
+        setError(message || 'Unable to load this design.');
+      }
     } finally {
-      setLoading(false);
+      if (requestId.current === currentRequestId) {
+        setLoading(false);
+      }
     }
   }, [designId]);
 
-  useEffect(() => {
-    void loadDesign();
-  }, [loadDesign]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadDesign();
+
+      return () => {
+        requestId.current += 1;
+      };
+    }, [loadDesign])
+  );
 
   const handleSubmit = async (formData: FormData) => {
     if (!designId) return;
@@ -74,30 +95,37 @@ export default function EditDesignScreen() {
 
   if (loading) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#2E7D32" />
-        <Text style={styles.statusText}>Loading design...</Text>
+      <View style={styles.container}>
+        <AdminHeader title="Edit Design" />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={styles.statusText}>Loading design...</Text>
+        </View>
       </View>
     );
   }
 
   if (!design) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.errorText}>{error || 'Design not found.'}</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void loadDesign()}
-          style={styles.retryButton}
-        >
-          <Text style={styles.retryText}>Try Again</Text>
-        </Pressable>
+      <View style={styles.container}>
+        <AdminHeader title="Edit Design" />
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>{error || 'Design not found.'}</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void loadDesign()}
+            style={styles.retryButton}
+          >
+            <Text style={styles.retryText}>Try Again</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <AdminHeader title="Edit Design" />
       <DesignForm
         key={design._id}
         initialValues={design}
@@ -120,14 +148,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.background,
   },
   statusText: {
     marginTop: 12,
-    color: '#666666',
+    color: theme.colors.steel,
   },
   errorText: {
-    color: '#B3261E',
+    color: theme.colors.brandError,
     fontSize: 15,
     textAlign: 'center',
   },
@@ -135,11 +163,11 @@ const styles = StyleSheet.create({
     marginTop: 16,
     paddingHorizontal: 20,
     paddingVertical: 11,
-    borderRadius: 8,
-    backgroundColor: '#2E7D32',
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.primary,
   },
   retryText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
+    color: theme.colors.onPrimary,
+    fontFamily: theme.fonts.bold,
   },
 });

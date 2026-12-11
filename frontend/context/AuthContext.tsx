@@ -14,7 +14,6 @@ import {
   getMe,
   login,
   logout,
-  register,
 } from '../services/authService';
 import {
   setUnauthorizedHandler,
@@ -26,8 +25,8 @@ type AuthContextValue = {
   token: string | null;
   isLoading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  updateFavorites: (favorites: string[]) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -85,14 +84,6 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setUser(result.user);
   }, []);
 
-  const signUp = useCallback(async (email: string, password: string) => {
-    const result = await register(email, password);
-    await AsyncStorage.setItem(TOKEN_STORAGE_KEY, result.token);
-    const { token: newToken, ...newUser } = result;
-    setToken(newToken);
-    setUser(newUser);
-  }, []);
-
   const signOut = useCallback(async () => {
     try {
       await logout();
@@ -101,9 +92,22 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
   }, [clearAuth]);
 
+  const updateFavorites = useCallback((favorites: string[]) => {
+    setUser((currentUser) =>
+      currentUser ? { ...currentUser, favorites } : currentUser
+    );
+  }, []);
+
   const value = useMemo(
-    () => ({ user, token, isLoading, signIn, signUp, signOut }),
-    [user, token, isLoading, signIn, signUp, signOut]
+    () => ({
+      user,
+      token,
+      isLoading,
+      signIn,
+      signOut,
+      updateFavorites,
+    }),
+    [user, token, isLoading, signIn, signOut, updateFavorites]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

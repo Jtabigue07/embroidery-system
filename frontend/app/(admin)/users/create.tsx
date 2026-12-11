@@ -12,10 +12,12 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import axios from 'axios';
+import AdminHeader from '../../../components/AdminHeader';
 import {
   createUser,
   type UserRole,
 } from '../../../services/userService';
+import { theme } from '../../../constants/theme';
 
 export default function CreateUserScreen() {
   const router = useRouter();
@@ -60,6 +62,7 @@ export default function CreateUserScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <AdminHeader title="Create User" />
       <ScrollView
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -138,49 +141,51 @@ export default function CreateUserScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: theme.colors.surfaceSoft,
   },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 18,
+    padding: theme.spacing.lg,
   },
   card: {
-    padding: 20,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000000',
+    padding: theme.spacing.xl,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.canvas,
+    borderWidth: 1,
+    borderColor: theme.colors.primarySoft,
+    shadowColor: theme.colors.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
     shadowRadius: 7,
     elevation: 2,
   },
   title: {
-    marginBottom: 22,
-    color: '#222222',
-    fontSize: 23,
-    fontWeight: '700',
+    marginBottom: theme.spacing.xl,
+    color: theme.colors.ink,
+    fontSize: theme.fontSizes.heading4,
+    fontFamily: theme.fonts.semiBold,
   },
   label: {
     marginBottom: 7,
-    color: '#333333',
-    fontSize: 14,
-    fontWeight: '600',
+    color: theme.colors.charcoal,
+    fontSize: theme.fontSizes.bodySmall,
+    fontFamily: theme.fonts.medium,
   },
   input: {
     minHeight: 49,
     marginBottom: 17,
     paddingHorizontal: 13,
     borderWidth: 1,
-    borderColor: '#DADADA',
-    borderRadius: 9,
-    color: '#222222',
-    fontSize: 15,
+    borderColor: theme.colors.primarySoft,
+    borderRadius: theme.radius.md,
+    color: theme.colors.ink,
+    fontSize: theme.fontSizes.bodySmall,
   },
   roleRow: {
     flexDirection: 'row',
-    gap: 10,
-    marginBottom: 22,
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.xl,
   },
   roleButton: {
     flex: 1,
@@ -188,31 +193,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#DADADA',
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
+    borderColor: theme.colors.primarySoft,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.canvas,
   },
   roleButtonSelected: {
-    borderColor: '#2E7D32',
-    backgroundColor: '#EAF4EA',
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.surface,
   },
   roleText: {
-    color: '#555555',
+    color: theme.colors.slate,
     fontWeight: '600',
   },
   roleTextSelected: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
     fontWeight: '700',
   },
   submitButton: {
     minHeight: 50,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 9,
-    backgroundColor: '#2E7D32',
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.primary,
   },
   submitText: {
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontSize: 15,
     fontWeight: '700',
   },

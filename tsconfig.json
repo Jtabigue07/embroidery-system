@@ -1,0 +1,14 @@
+{
+  "extends": "./frontend/tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "expo-router": ["./frontend/node_modules/expo-router"],
+      "react": ["./frontend/node_modules/@types/react/index.d.ts"],
+      "react/*": ["./frontend/node_modules/@types/react/*"],
+      "react-native": [
+        "./frontend/node_modules/react-native/types_generated/index.d.ts"
+      ]
+    }
+  },
+  "include": ["app/index.tsx"]
+}

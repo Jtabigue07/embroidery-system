@@ -5,6 +5,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -14,11 +15,16 @@ import {
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import ColorPicker, { HueSlider, Panel1 } from 'reanimated-color-picker';
 import type { Design } from '../services/designService';
+import { getSwatchColor, isValidHexColor } from '../utils/designColors';
+import { theme } from '../constants/theme';
 
 type DesignFormProps = {
   initialValues?: Partial<Design>;
   existingImageUrl?: string | null;
+  selectedImageAsset?: ImagePicker.ImagePickerAsset | null;
+  onPickImage?: () => void;
   submitLabel: string;
   loading: boolean;
   requireImage?: boolean;
@@ -28,11 +34,14 @@ type DesignFormProps = {
 type ColorDraft = {
   colorName: string;
   code: string;
+  hexCode: string;
 };
 
 export default function DesignForm({
   initialValues,
   existingImageUrl,
+  selectedImageAsset,
+  onPickImage,
   submitLabel,
   loading,
   requireImage = true,
@@ -52,15 +61,18 @@ export default function DesignForm({
   );
   const [colorGuide, setColorGuide] = useState<ColorDraft[]>(
     initialValues?.colorGuide?.length
-      ? initialValues.colorGuide.map(({ colorName, code }) => ({
+      ? initialValues.colorGuide.map(({ colorName, code, hexCode }) => ({
           colorName,
           code,
+          hexCode: hexCode || '',
         }))
-      : [{ colorName: '', code: '' }]
+      : [{ colorName: '', code: '', hexCode: '' }]
   );
   const [notes, setNotes] = useState(initialValues?.notes || '');
   const [selectedImage, setSelectedImage] =
     useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [colorPickerIndex, setColorPickerIndex] = useState<number | null>(null);
+  const [pickerHex, setPickerHex] = useState('#FFFFFF');
 
   const pickImage = async () => {
     try {
@@ -118,14 +130,43 @@ export default function DesignForm({
   };
 
   const removeColor = (index: number) => {
-    setColorGuide((current) => current.filter((_, colorIndex) => colorIndex !== index));
+    setColorGuide((current) =>
+      current.filter((_, colorIndex) => colorIndex !== index)
+    );
   };
 
   const addColor = () => {
-    setColorGuide((current) => [...current, { colorName: '', code: '' }]);
+    setColorGuide((current) => [
+      ...current,
+      { colorName: '', code: '', hexCode: '' },
+    ]);
+  };
+
+  const openColorPicker = (index: number) => {
+    const currentHex = colorGuide[index]?.hexCode;
+    setPickerHex(
+      currentHex && isValidHexColor(currentHex)
+        ? currentHex
+        : theme.colors.canvas
+    );
+    setColorPickerIndex(index);
+  };
+
+  const closeColorPicker = () => {
+    setColorPickerIndex(null);
+  };
+
+  const savePickerColor = () => {
+    if (colorPickerIndex !== null) {
+      updateColor(colorPickerIndex, 'hexCode', pickerHex.toUpperCase());
+    }
+    closeColorPicker();
   };
 
   const submitForm = async () => {
+    const imageToUpload =
+      selectedImageAsset !== undefined ? selectedImageAsset : selectedImage;
+
     if (!title.trim() || !stitchCount.trim() || !width.trim() || !height.trim()) {
       Alert.alert('Required fields', 'Please fill in all required fields.');
       return;
@@ -147,7 +188,7 @@ export default function DesignForm({
       return;
     }
 
-    if (requireImage && !selectedImage && !existingImageUrl) {
+    if (requireImage && !imageToUpload && !existingImageUrl) {
       Alert.alert('Image required', 'Please select a design image.');
       return;
     }
@@ -156,28 +197,36 @@ export default function DesignForm({
       .map((color) => ({
         colorName: color.colorName.trim(),
         code: color.code.trim(),
+        hexCode: color.hexCode.trim().toUpperCase(),
       }))
-      .filter((color) => color.colorName || color.code);
+      .filter((color) => color.colorName || color.code || color.hexCode);
 
-    if (colors.some((color) => !color.colorName || !color.code)) {
+    if (
+      colors.some(
+        (color) =>
+          !color.colorName ||
+          !color.code ||
+          !isValidHexColor(color.hexCode)
+      )
+    ) {
       Alert.alert(
         'Incomplete color',
-        'Enter both a color name and code, or remove the empty row.'
+        'Each color needs a name, thread code, and valid HEX color. Remove any empty rows.'
       );
       return;
     }
 
     const formData = new FormData();
-    if (selectedImage) {
-      const cleanUri = selectedImage.uri.split('?')[0];
+    if (imageToUpload) {
+      const cleanUri = imageToUpload.uri.split('?')[0];
       const extension = cleanUri.split('.').pop()?.toLowerCase() || 'jpg';
       const mimeType =
-        selectedImage.mimeType ||
+        imageToUpload.mimeType ||
         `image/${extension === 'jpg' ? 'jpeg' : extension}`;
       // @ts-expect-error React Native FormData accepts local file descriptors.
       formData.append('image', {
-        uri: selectedImage.uri,
-        name: selectedImage.fileName || `design-${Date.now()}.${extension}`,
+        uri: imageToUpload.uri,
+        name: imageToUpload.fileName || `design-${Date.now()}.${extension}`,
         type: mimeType,
       });
     }
@@ -192,7 +241,9 @@ export default function DesignForm({
     await onSubmit(formData);
   };
 
-  const imageUri = selectedImage?.uri || existingImageUrl;
+  const imageToPreview =
+    selectedImageAsset !== undefined ? selectedImageAsset : selectedImage;
+  const imageUri = imageToPreview?.uri || existingImageUrl;
 
   return (
     <KeyboardAvoidingView
@@ -207,7 +258,13 @@ export default function DesignForm({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Choose design image"
-          onPress={() => void pickImage()}
+          onPress={() => {
+            if (onPickImage) {
+              onPickImage();
+            } else {
+              void pickImage();
+            }
+          }}
           disabled={loading}
           style={({ pressed }) => [
             styles.imagePicker,
@@ -288,35 +345,70 @@ export default function DesignForm({
             <Text style={styles.addColorText}>+ Add Color</Text>
           </Pressable>
         </View>
+        <Text style={styles.colorGuideHelp}>
+          Each color requires a name, thread code, and HEX value.
+        </Text>
 
         {colorGuide.map((color, index) => (
-          <View key={`color-${index}`} style={styles.colorRow}>
-            <Text style={styles.colorIndex}>{index + 1}.</Text>
-            <TextInput
-              style={[styles.input, styles.colorInput]}
-              value={color.colorName}
-              onChangeText={(value) => updateColor(index, 'colorName', value)}
-              placeholder="Color name"
-              editable={!loading}
-            />
-            <TextInput
-              style={[styles.input, styles.colorInput]}
-              value={color.code}
-              onChangeText={(value) => updateColor(index, 'code', value)}
-              placeholder="Thread code"
-              autoCapitalize="characters"
-              editable={!loading}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Remove color ${index + 1}`}
-              onPress={() => removeColor(index)}
-              disabled={loading}
-              hitSlop={8}
-              style={styles.removeColorButton}
-            >
-              <Text style={styles.removeColorText}>×</Text>
-            </Pressable>
+          <View key={`color-${index}`} style={styles.colorItem}>
+            <View style={styles.colorRow}>
+              <Text style={styles.colorIndex}>{index + 1}.</Text>
+              <TextInput
+                style={[styles.input, styles.colorInput]}
+                value={color.colorName}
+                onChangeText={(value) => updateColor(index, 'colorName', value)}
+                placeholder="Color name"
+                editable={!loading}
+              />
+              <TextInput
+                style={[styles.input, styles.colorInput]}
+                value={color.code}
+                onChangeText={(value) => updateColor(index, 'code', value)}
+                placeholder="Thread code"
+                autoCapitalize="characters"
+                editable={!loading}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove color ${index + 1}`}
+                onPress={() => removeColor(index)}
+                disabled={loading}
+                hitSlop={8}
+                style={styles.removeColorButton}
+              >
+                <Text style={styles.removeColorText}>×</Text>
+              </Pressable>
+            </View>
+            <View style={styles.hexRow}>
+              <View
+                style={[
+                  styles.hexSwatch,
+                  {
+                    backgroundColor: isValidHexColor(color.hexCode)
+                      ? getSwatchColor(color)
+                      : theme.colors.canvas,
+                  },
+                ]}
+              />
+              <TextInput
+                style={[styles.input, styles.hexInput]}
+                value={color.hexCode}
+                onChangeText={(value) => updateColor(index, 'hexCode', value)}
+                placeholder="HEX color (e.g. #A1B2C3)"
+                autoCapitalize="characters"
+                maxLength={7}
+                editable={!loading}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Choose HEX color for row ${index + 1}`}
+                onPress={() => openColorPicker(index)}
+                disabled={loading}
+                style={styles.pickColorButton}
+              >
+                <Text style={styles.pickColorText}>Pick</Text>
+              </Pressable>
+            </View>
           </View>
         ))}
 
@@ -343,12 +435,59 @@ export default function DesignForm({
           disabled={loading}
         >
           {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={theme.colors.onPrimary} />
           ) : (
             <Text style={styles.submitButtonText}>{submitLabel}</Text>
           )}
         </Pressable>
       </ScrollView>
+
+      <Modal
+        visible={colorPickerIndex !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={closeColorPicker}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.pickerModal}>
+            <Text style={styles.pickerTitle}>Choose thread color</Text>
+            <ColorPicker
+              value={pickerHex}
+              onChangeJS={({ hex }) => setPickerHex(hex.toUpperCase())}
+              colorAnnouncementFormat="hex"
+              style={styles.colorPicker}
+            >
+              <Panel1 style={styles.colorPickerPanel} />
+              <HueSlider style={styles.hueSlider} />
+            </ColorPicker>
+            <View style={styles.pickerPreviewRow}>
+              <View
+                style={[
+                  styles.hexSwatch,
+                  { backgroundColor: pickerHex },
+                ]}
+              />
+              <Text style={styles.pickerHexText}>{pickerHex}</Text>
+            </View>
+            <View style={styles.pickerActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={closeColorPicker}
+                style={styles.pickerCancelButton}
+              >
+                <Text style={styles.pickerCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={savePickerColor}
+                style={styles.pickerSaveButton}
+              >
+                <Text style={styles.pickerSaveText}>Use color</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -359,40 +498,42 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: theme.colors.surfaceSoft,
   },
   content: {
-    padding: 16,
-    paddingBottom: 36,
+    padding: theme.spacing.md,
+    paddingBottom: theme.spacing.xxl,
   },
   imagePicker: {
     height: 210,
     overflow: 'hidden',
-    marginBottom: 22,
-    borderRadius: 14,
-    backgroundColor: '#FFFFFF',
+    marginBottom: theme.spacing.xl,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.canvas,
+    borderWidth: 1,
+    borderColor: theme.colors.primarySoft,
   },
   preview: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#EAEAEA',
+    backgroundColor: theme.colors.surface,
   },
   imagePlaceholder: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: '#D5D5D5',
+    borderColor: theme.colors.primarySoft,
     borderStyle: 'dashed',
-    borderRadius: 14,
+    borderRadius: theme.radius.lg,
   },
   imageIcon: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
     fontSize: 36,
   },
   imagePlaceholderText: {
     marginTop: 6,
-    color: '#555555',
+    color: theme.colors.slate,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -403,10 +544,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: 'rgba(0,0,0,0.65)',
+    backgroundColor: 'rgba(26,26,26,0.65)',
   },
   changeImageText: {
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontSize: 12,
     fontWeight: '600',
   },
@@ -415,7 +556,7 @@ const styles = StyleSheet.create({
   },
   label: {
     marginBottom: 7,
-    color: '#333333',
+    color: theme.colors.charcoal,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -423,10 +564,10 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 13,
     borderWidth: 1,
-    borderColor: '#DADADA',
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
-    color: '#222222',
+    borderColor: theme.colors.primarySoft,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.canvas,
+    color: theme.colors.ink,
     fontSize: 15,
   },
   dimensionsRow: {
@@ -443,18 +584,24 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   sectionTitle: {
-    color: '#222222',
+    color: theme.colors.ink,
     fontSize: 17,
     fontWeight: '700',
+  },
+  colorGuideHelp: {
+    marginTop: -4,
+    marginBottom: 12,
+    color: theme.colors.steel,
+    fontSize: 12,
   },
   addColorButton: {
     paddingHorizontal: 11,
     paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: '#E5F2E6',
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surface,
   },
   addColorText: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -462,11 +609,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    marginBottom: 10,
+  },
+  colorItem: {
+    marginBottom: 14,
   },
   colorIndex: {
     width: 22,
-    color: '#333333',
+    color: theme.colors.charcoal,
     fontSize: 14,
     fontWeight: '700',
     textAlign: 'right',
@@ -477,6 +626,107 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     fontSize: 13,
   },
+  hexRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    marginTop: 8,
+    marginLeft: 29,
+  },
+  hexSwatch: {
+    width: 30,
+    height: 30,
+    borderWidth: 1,
+    borderColor: theme.colors.hairline,
+    borderRadius: 15,
+  },
+  hexInput: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 42,
+  },
+  pickColorButton: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surface,
+  },
+  pickColorText: {
+    color: theme.colors.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    padding: 20,
+    backgroundColor: 'rgba(26,26,26,0.5)',
+  },
+  pickerModal: {
+    padding: 18,
+    borderRadius: theme.radius.xl,
+    backgroundColor: theme.colors.canvas,
+  },
+  pickerTitle: {
+    marginBottom: 16,
+    color: theme.colors.ink,
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  colorPicker: {
+    width: '100%',
+  },
+  colorPickerPanel: {
+    height: 190,
+    marginBottom: 14,
+    borderRadius: 10,
+  },
+  hueSlider: {
+    height: 34,
+    borderRadius: 17,
+  },
+  pickerPreviewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 16,
+  },
+  pickerHexText: {
+    color: theme.colors.charcoal,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  pickerActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 20,
+  },
+  pickerCancelButton: {
+    minHeight: 42,
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: theme.colors.surface,
+  },
+  pickerCancelText: {
+    color: theme.colors.slate,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  pickerSaveButton: {
+    minHeight: 42,
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: theme.colors.primary,
+  },
+  pickerSaveText: {
+    color: theme.colors.onPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
   removeColorButton: {
     width: 32,
     height: 42,
@@ -484,7 +734,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   removeColorText: {
-    color: '#B3261E',
+    color: theme.colors.brandError,
     fontSize: 25,
     lineHeight: 28,
   },
@@ -497,11 +747,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 6,
-    borderRadius: 10,
-    backgroundColor: '#2E7D32',
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.primary,
   },
   submitButtonText: {
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontSize: 16,
     fontWeight: '700',
   },

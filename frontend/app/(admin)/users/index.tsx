@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import axios from 'axios';
 import { useFocusEffect, useRouter } from 'expo-router';
+import AdminHeader from '../../../components/AdminHeader';
 import ChangeRoleModal from '../../../components/ChangeRoleModal';
 import ResetPasswordModal from '../../../components/ResetPasswordModal';
 import { useAuth } from '../../../context/AuthContext';
@@ -20,6 +21,7 @@ import {
   updateUserStatus,
   type ManagedUser,
 } from '../../../services/userService';
+import { theme } from '../../../constants/theme';
 
 const getErrorMessage = (error: unknown) =>
   axios.isAxiosError<{ message?: string }>(error)
@@ -181,7 +183,7 @@ export default function AdminUsersScreen() {
             </View>
           </View>
           {isBusy ? (
-            <ActivityIndicator color="#2E7D32" />
+            <ActivityIndicator color={theme.colors.primary} />
           ) : null}
         </View>
 
@@ -225,29 +227,36 @@ export default function AdminUsersScreen() {
 
   if (loading && users.length === 0) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#2E7D32" />
-        <Text style={styles.stateText}>Loading users...</Text>
+      <View style={styles.container}>
+        <AdminHeader title="Users" />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={styles.stateText}>Loading users...</Text>
+        </View>
       </View>
     );
   }
 
   if (error && users.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.errorText}>{error}</Text>
-        <Pressable
-          onPress={() => void loadUsers()}
-          style={styles.retryButton}
-        >
-          <Text style={styles.retryText}>Try Again</Text>
-        </Pressable>
+      <View style={styles.container}>
+        <AdminHeader title="Users" />
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable
+            onPress={() => void loadUsers()}
+            style={styles.retryButton}
+          >
+            <Text style={styles.retryText}>Try Again</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <AdminHeader title="Users" />
       <FlatList
         data={users}
         keyExtractor={(item) => item._id}
@@ -260,17 +269,14 @@ export default function AdminUsersScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void loadUsers(true)}
-            tintColor="#2E7D32"
+            tintColor={theme.colors.primary}
           />
         }
         ListHeaderComponent={
           <View style={styles.listHeader}>
-            <View>
-              <Text style={styles.title}>Users</Text>
-              <Text style={styles.count}>
-                {users.length} {users.length === 1 ? 'account' : 'accounts'}
-              </Text>
-            </View>
+            <Text style={styles.count}>
+              {users.length} {users.length === 1 ? 'account' : 'accounts'}
+            </Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/(admin)/users/create')}
@@ -316,10 +322,10 @@ export default function AdminUsersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: theme.colors.surfaceSoft,
   },
   listContent: {
-    padding: 16,
+    padding: theme.spacing.md,
     paddingBottom: 28,
   },
   emptyListContent: {
@@ -331,33 +337,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 17,
   },
-  title: {
-    color: '#222222',
-    fontSize: 25,
-    fontWeight: '700',
-  },
   count: {
     marginTop: 3,
-    color: '#666666',
-    fontSize: 13,
+    color: theme.colors.steel,
+    fontSize: theme.fontSizes.caption,
   },
   addButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 9,
-    backgroundColor: '#2E7D32',
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.primary,
   },
   addButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    color: theme.colors.onPrimary,
+    fontSize: theme.fontSizes.caption,
     fontWeight: '700',
   },
   userCard: {
     marginBottom: 12,
     padding: 15,
     borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000000',
+    backgroundColor: theme.colors.canvas,
+    borderWidth: 1,
+    borderColor: theme.colors.primarySoft,
+    shadowColor: theme.colors.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.07,
     shadowRadius: 6,
@@ -373,8 +376,8 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   email: {
-    color: '#222222',
-    fontSize: 15,
+    color: theme.colors.ink,
+    fontSize: theme.fontSizes.bodySmall,
     fontWeight: '700',
   },
   badges: {
@@ -394,34 +397,34 @@ const styles = StyleSheet.create({
     textTransform: 'capitalize',
   },
   adminBadge: {
-    backgroundColor: '#E5F2E6',
+    backgroundColor: theme.colors.surface,
   },
   adminBadgeText: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
   },
   userBadge: {
-    backgroundColor: '#EEEEEE',
+    backgroundColor: theme.colors.surface,
   },
   userBadgeText: {
-    color: '#555555',
+    color: theme.colors.slate,
   },
   activeBadge: {
-    backgroundColor: '#E5F2E6',
+    backgroundColor: theme.colors.surface,
   },
   activeBadgeText: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
   },
   inactiveBadge: {
-    backgroundColor: '#FCE8E6',
+    backgroundColor: theme.colors.surface,
   },
   inactiveBadgeText: {
-    color: '#B3261E',
+    color: theme.colors.brandError,
   },
   youBadge: {
-    backgroundColor: '#E8EAF6',
+    backgroundColor: theme.colors.primarySoft,
   },
   youBadgeText: {
-    color: '#3949AB',
+    color: theme.colors.primary,
     textTransform: 'none',
   },
   actions: {
@@ -431,36 +434,36 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E5E5E5',
+    borderTopColor: theme.colors.hairline,
   },
   actionButton: {
     minHeight: 35,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10,
-    borderRadius: 8,
+    borderRadius: theme.radius.full,
   },
   statusAction: {
-    backgroundColor: '#E5F2E6',
+    backgroundColor: theme.colors.surface,
   },
   statusActionText: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
     fontSize: 12,
     fontWeight: '700',
   },
   neutralAction: {
-    backgroundColor: '#F0F0F0',
+    backgroundColor: theme.colors.surface,
   },
   neutralActionText: {
-    color: '#444444',
+    color: theme.colors.charcoal,
     fontSize: 12,
     fontWeight: '600',
   },
   deleteAction: {
-    backgroundColor: '#FCE8E6',
+    backgroundColor: theme.colors.surface,
   },
   deleteActionText: {
-    color: '#B3261E',
+    color: theme.colors.brandError,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -472,14 +475,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surfaceSoft,
   },
   stateText: {
     marginTop: 12,
-    color: '#666666',
+    color: theme.colors.steel,
   },
   errorText: {
-    color: '#B3261E',
+    color: theme.colors.brandError,
     fontSize: 15,
     textAlign: 'center',
   },
@@ -488,10 +491,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 11,
     borderRadius: 8,
-    backgroundColor: '#2E7D32',
+    backgroundColor: theme.colors.primary,
   },
   retryText: {
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontWeight: '700',
   },
   emptyState: {
@@ -501,19 +504,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
   },
   emptyTitle: {
-    color: '#222222',
+    color: theme.colors.ink,
     fontSize: 18,
     fontWeight: '700',
   },
   emptyText: {
     marginTop: 7,
-    color: '#666666',
+    color: theme.colors.steel,
     fontSize: 14,
     textAlign: 'center',
   },
   inlineError: {
     paddingVertical: 10,
-    color: '#B3261E',
+    color: theme.colors.brandError,
     textAlign: 'center',
   },
 });

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
+const Design = require('../models/Design');
 
 const createHttpError = (statusCode, message) => {
   const error = new Error(message);
@@ -30,8 +31,49 @@ const validateUserId = (id) => {
   }
 };
 
+const validateDesignId = (id) => {
+  if (!mongoose.isValidObjectId(id)) {
+    throw createHttpError(400, 'Invalid design id');
+  }
+};
+
 const isCurrentUser = (req, id) =>
   req.user._id.toString() === id || req.user._id.equals(id);
+
+const toggleFavorite = async (req, res) => {
+  try {
+    validateDesignId(req.params.designId);
+
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    const design = await Design.findById(req.params.designId);
+    if (!design) {
+      return res.status(404).json({ message: 'Design not found' });
+    }
+
+    user.favorites = user.favorites || [];
+    const favorites = user.favorites;
+    const favoriteIndex = favorites.findIndex((favorite) =>
+      favorite.equals(design._id)
+    );
+
+    if (favoriteIndex === -1) {
+      user.favorites.push(design._id);
+    } else {
+      user.favorites.splice(favoriteIndex, 1);
+    }
+
+    await user.save();
+    return res.json({
+      favorites: user.favorites.map((favorite) => favorite.toString()),
+    });
+  } catch (error) {
+    return sendError(res, error);
+  }
+};
 
 const getUsers = async (req, res) => {
   try {
@@ -202,6 +244,7 @@ const deleteUser = async (req, res) => {
 };
 
 module.exports = {
+  toggleFavorite,
   getUsers,
   createUser,
   updateUserStatus,

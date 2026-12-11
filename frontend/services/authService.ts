@@ -7,6 +7,7 @@ export type AuthUser = {
   _id: string;
   email: string;
   role: UserRole;
+  favorites: string[];
 };
 
 type LoginResponse = AuthUser & {
@@ -24,17 +25,6 @@ export const login = async (
   const { token, ...user } = response.data;
 
   return { user, token };
-};
-
-export const register = async (
-  email: string,
-  password: string
-): Promise<AuthUser & { token: string }> => {
-  const response = await api.post<AuthUser & { token: string }>(
-    '/auth/register',
-    { email, password }
-  );
-  return response.data;
 };
 
 export const getMe = async (): Promise<AuthUser> => {

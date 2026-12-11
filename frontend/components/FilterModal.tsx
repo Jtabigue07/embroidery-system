@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import type { DesignFilters } from '../services/designService';
+import { theme } from '../constants/theme';
 
 type FilterModalProps = {
   visible: boolean;
@@ -26,13 +27,6 @@ export default function FilterModal({
   const [sort, setSort] = useState<DesignFilters['sort']>(
     initialFilters?.sort
   );
-
-  useEffect(() => {
-    if (visible) {
-      setColor(initialFilters?.color || '');
-      setSort(initialFilters?.sort);
-    }
-  }, [initialFilters?.color, initialFilters?.sort, visible]);
 
   const applyFilters = () => {
     onApply({
@@ -86,7 +80,7 @@ export default function FilterModal({
             value={color}
             onChangeText={setColor}
             placeholder="Color name or thread code"
-            placeholderTextColor="#858585"
+            placeholderTextColor={theme.colors.stone}
             autoCapitalize="none"
             autoCorrect={false}
           />
@@ -157,7 +151,7 @@ const styles = StyleSheet.create({
   overlay: {
     flex: 1,
     justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0, 0, 0, 0.38)',
+    backgroundColor: 'rgba(26, 26, 26, 0.38)',
   },
   sheet: {
     paddingHorizontal: 22,
@@ -165,7 +159,7 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.canvas,
   },
   handle: {
     width: 42,
@@ -182,18 +176,18 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   title: {
-    color: '#222222',
+    color: theme.colors.ink,
     fontSize: 21,
     fontWeight: '700',
   },
   closeButton: {
-    color: '#666666',
+    color: theme.colors.steel,
     fontSize: 29,
     lineHeight: 32,
   },
   sectionTitle: {
     marginBottom: 10,
-    color: '#333333',
+    color: theme.colors.charcoal,
     fontSize: 15,
     fontWeight: '600',
   },
@@ -202,9 +196,9 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     paddingHorizontal: 14,
     borderWidth: 1,
-    borderColor: '#DADADA',
-    borderRadius: 9,
-    color: '#222222',
+    borderColor: theme.colors.primarySoft,
+    borderRadius: theme.radius.md,
+    color: theme.colors.ink,
     fontSize: 15,
   },
   sortRow: {
@@ -219,21 +213,21 @@ const styles = StyleSheet.create({
     minHeight: 46,
     paddingHorizontal: 8,
     borderWidth: 1,
-    borderColor: '#DADADA',
-    borderRadius: 9,
-    backgroundColor: '#FFFFFF',
+    borderColor: theme.colors.primarySoft,
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.canvas,
   },
   sortButtonActive: {
-    borderColor: '#2E7D32',
-    backgroundColor: '#E8F3E9',
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.surface,
   },
   sortButtonText: {
-    color: '#555555',
+    color: theme.colors.slate,
     fontSize: 13,
     fontWeight: '600',
   },
   sortButtonTextActive: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
   },
   actions: {
     flexDirection: 'row',
@@ -245,11 +239,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     minHeight: 50,
     borderWidth: 1,
-    borderColor: '#2E7D32',
-    borderRadius: 9,
+    borderColor: theme.colors.primary,
+    borderRadius: theme.radius.full,
   },
   clearButtonText: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -258,11 +252,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 50,
-    borderRadius: 9,
-    backgroundColor: '#2E7D32',
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.primary,
   },
   applyButtonText: {
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontSize: 15,
     fontWeight: '700',
   },

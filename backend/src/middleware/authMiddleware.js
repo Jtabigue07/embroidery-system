@@ -30,6 +30,37 @@ const protect = async (req, res, next) => {
   return next();
 };
 
+const optionalAuth = async (req, res, next) => {
+  const authorization = req.headers.authorization || '';
+  const match = /^Bearer\s+(\S+)$/i.exec(authorization);
+
+  if (!match) {
+    return next();
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(match[1], process.env.JWT_SECRET);
+  } catch (error) {
+    return next();
+  }
+
+  if (typeof decoded !== 'object' || typeof decoded.id !== 'string') {
+    return next();
+  }
+
+  try {
+    const user = await User.findById(decoded.id).select('-password');
+    if (user && user.isActive !== false) {
+      req.user = user;
+    }
+
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const adminOnly = (req, res, next) => {
   if (req.user && req.user.role === 'admin') {
     return next();
@@ -38,4 +69,4 @@ const adminOnly = (req, res, next) => {
   return res.status(403).json({ message: 'Admin access required' });
 };
 
-module.exports = { protect, adminOnly };
+module.exports = { protect, optionalAuth, adminOnly };

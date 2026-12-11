@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import axios from 'axios';
+import { theme } from '../constants/theme';
 import {
   updateUserRole,
   type UserRole,
@@ -115,7 +116,7 @@ export default function ChangeRoleModal({
               style={[styles.button, styles.primaryButton]}
             >
               {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={theme.colors.onPrimary} />
               ) : (
                 <Text style={styles.primaryText}>Save</Text>
               )}
@@ -132,21 +133,21 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 22,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(26,26,26,0.45)',
   },
   card: {
     padding: 20,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.canvas,
   },
   title: {
-    color: '#222222',
+    color: theme.colors.ink,
     fontSize: 20,
     fontWeight: '700',
   },
   description: {
     marginTop: 5,
-    color: '#666666',
+    color: theme.colors.steel,
     fontSize: 14,
   },
   options: {
@@ -158,12 +159,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 13,
     borderWidth: 1,
-    borderColor: '#DADADA',
-    borderRadius: 10,
+    borderColor: theme.colors.primarySoft,
+    borderRadius: theme.radius.md,
   },
   selectedOption: {
-    borderColor: '#2E7D32',
-    backgroundColor: '#F1F8F1',
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.surface,
   },
   radio: {
     width: 20,
@@ -171,27 +172,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
-    borderColor: '#888888',
+    borderColor: theme.colors.stone,
     borderRadius: 10,
   },
   radioSelected: {
-    borderColor: '#2E7D32',
+    borderColor: theme.colors.primary,
   },
   radioDot: {
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#2E7D32',
+    backgroundColor: theme.colors.primary,
   },
   optionText: {
     marginLeft: 11,
-    color: '#444444',
+    color: theme.colors.charcoal,
     fontSize: 15,
     fontWeight: '600',
     textTransform: 'capitalize',
   },
   selectedOptionText: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
   },
   actions: {
     flexDirection: 'row',
@@ -208,17 +209,17 @@ const styles = StyleSheet.create({
     borderRadius: 9,
   },
   cancelButton: {
-    backgroundColor: '#F0F0F0',
+    backgroundColor: theme.colors.surface,
   },
   cancelText: {
-    color: '#444444',
+    color: theme.colors.charcoal,
     fontWeight: '600',
   },
   primaryButton: {
-    backgroundColor: '#2E7D32',
+    backgroundColor: theme.colors.primary,
   },
   primaryText: {
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontWeight: '700',
   },
 });

@@ -1,83 +1,179 @@
-import axios from 'axios';
-import { useCallback, useEffect, useState } from 'react';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { isAxiosError } from 'axios';
 import {
+  useFocusEffect,
+  useLocalSearchParams,
+  useRouter,
+} from 'expo-router';
+import * as Network from 'expo-network';
+import { useCallback, useState } from 'react';
+import {
+  Alert,
   ActivityIndicator,
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Design,
+  getDesignFromCache,
   getDesignById,
+  saveDesignToCache,
+  type Design,
 } from '../../../services/designService';
+import { getSwatchColor } from '../../../utils/designColors';
+import { theme } from '../../../constants/theme';
+import { useAuth } from '../../../context/AuthContext';
+import { toggleFavorite } from '../../../services/userService';
 
-const getSwatchColor = (colorName: string, code: string) => {
-  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(code)) {
-    return code;
+function getLoadErrorMessage(error: unknown) {
+  if (isAxiosError<{ message?: string }>(error)) {
+    return (
+      error.response?.data?.message ||
+      'Unable to load this design. Check your connection and try again.'
+    );
   }
 
-  const name = colorName.toLowerCase();
-  if (name.includes('red')) return '#D32F2F';
-  if (name.includes('blue')) return '#1976D2';
-  if (name.includes('yellow') || name.includes('gold')) return '#F9A825';
-  if (name.includes('purple') || name.includes('violet')) return '#7B1FA2';
-  if (name.includes('black')) return '#212121';
-  if (name.includes('white')) return '#FFFFFF';
-  if (name.includes('orange')) return '#EF6C00';
-  if (name.includes('pink')) return '#EC407A';
-  if (name.includes('brown')) return '#795548';
-  if (name.includes('green')) return '#2E7D32';
-  return '#78909C';
-};
+  return error instanceof Error ? error.message : 'Unable to load this design.';
+}
 
 export default function DesignDetailScreen() {
-  const { id: routeId } = useLocalSearchParams<{ id: string }>();
+  const { id: routeId } = useLocalSearchParams<{ id: string | string[] }>();
   const id = Array.isArray(routeId) ? routeId[0] : routeId;
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { user, updateFavorites } = useAuth();
   const [design, setDesign] = useState<Design | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
   const [imageFailed, setImageFailed] = useState(false);
+  const [isUpdatingFavorite, setIsUpdatingFavorite] = useState(false);
+  const [isImageFullScreen, setIsImageFullScreen] = useState(false);
+  const isFavorite = Boolean(
+    design && user?.favorites.includes(design._id)
+  );
 
-  const loadDesign = useCallback(async () => {
+  const fetchDesign = useCallback(async () => {
     if (!id) {
-      setErrorMessage('Design id is missing.');
-      setIsLoading(false);
-      return;
+      throw new Error('Design id is missing.');
     }
 
-    setIsLoading(true);
-    setErrorMessage('');
     try {
-      setDesign(await getDesignById(id));
-      setImageFailed(false);
-    } catch (error) {
-      if (axios.isAxiosError<{ message?: string }>(error)) {
-        setErrorMessage(
-          error.response?.data?.message ||
-            'Unable to load this design. Check your connection and try again.'
-        );
-      } else {
-        setErrorMessage(
-          error instanceof Error ? error.message : 'Unable to load this design.'
-        );
+      const result = await getDesignById(id);
+      try {
+        await saveDesignToCache(result);
+      } catch (cacheError) {
+        console.warn('Unable to cache design details:', cacheError);
       }
-    } finally {
-      setIsLoading(false);
+      return result;
+    } catch (error) {
+      let isOffline = isAxiosError(error) && !error.response;
+      try {
+        const networkState = await Network.getNetworkStateAsync();
+        isOffline =
+          isOffline ||
+          networkState.isConnected === false ||
+          networkState.isInternetReachable === false;
+      } catch (networkError) {
+        console.warn('Unable to check network state:', networkError);
+      }
+
+      if (!isOffline) {
+        throw error;
+      }
+
+      try {
+        const cachedDesign = await getDesignFromCache(id);
+        if (cachedDesign) return cachedDesign;
+      } catch (cacheError) {
+        console.warn('Unable to load cached design details:', cacheError);
+      }
+
+      throw new Error('Design not available offline.');
     }
   }, [id]);
 
-  useEffect(() => {
+  useFocusEffect(
+    useCallback(() => {
+      let isCurrent = true;
+      setIsLoading(true);
+      setErrorMessage('');
+
+      const fetchOnFocus = async () => {
+        try {
+          const result = await fetchDesign();
+          if (isCurrent) {
+            setDesign(result);
+            setErrorMessage('');
+            setImageFailed(false);
+          }
+        } catch (error) {
+          if (isCurrent) {
+            setErrorMessage(getLoadErrorMessage(error));
+          };
+        } finally {
+          if (isCurrent) {
+            setIsLoading(false);
+          }
+        }
+      }
+
+      void fetchOnFocus();
+      return () => {
+        isCurrent = false;
+      };
+    }, [fetchDesign])
+  );
+
+  const loadDesign = useCallback(async () => {
+    try {
+      setDesign(await fetchDesign());
+      setErrorMessage('');
+      setImageFailed(false);
+    } catch (error) {
+      setErrorMessage(getLoadErrorMessage(error));
+    } finally {
+      setIsLoading(false);
+    }
+  }, [fetchDesign]);
+
+  const retryLoading = () => {
+    setIsLoading(true);
+    setErrorMessage('');
     void loadDesign();
-  }, [loadDesign]);
+  };
+
+  const handleToggleFavorite = async () => {
+    if (!design || !user || isUpdatingFavorite) return;
+
+    setIsUpdatingFavorite(true);
+    try {
+      const result = await toggleFavorite(design._id);
+      updateFavorites(result.favorites);
+    } catch (error) {
+      const message = isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      Alert.alert(
+        'Unable to update favorite',
+        message || 'Please try again.'
+      );
+    } finally {
+      setIsUpdatingFavorite(false);
+    }
+  };
 
   if (isLoading) {
     return (
       <View style={styles.stateContainer}>
-        <ActivityIndicator size="large" color="#2E7D32" />
+        <ActivityIndicator
+          size="large"
+          color={theme.colors.primary}
+        />
         <Text style={styles.stateText}>Loading design...</Text>
       </View>
     );
@@ -93,7 +189,7 @@ export default function DesignDetailScreen() {
         <Pressable
           accessibilityRole="button"
           style={styles.retryButton}
-          onPress={() => void loadDesign()}
+          onPress={retryLoading}
         >
           <Text style={styles.retryText}>Try again</Text>
         </Pressable>
@@ -102,105 +198,268 @@ export default function DesignDetailScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {design.imageUrl && !imageFailed ? (
-        <Image
-          source={{ uri: design.imageUrl }}
-          style={styles.heroImage}
-          resizeMode="cover"
-          onError={() => setImageFailed(true)}
-        />
-      ) : (
-        <View style={[styles.heroImage, styles.imagePlaceholder]}>
-          <Text style={styles.placeholderIcon}>🧵</Text>
-          <Text style={styles.placeholderText}>Image unavailable</Text>
-        </View>
-      )}
-
-      <View style={styles.body}>
-        <Text style={styles.title}>{design.title}</Text>
-
-        <View style={styles.statsRow}>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>
-              {new Intl.NumberFormat().format(design.stitchCount)}
-            </Text>
-            <Text style={styles.statLabel}>Stitches</Text>
-          </View>
-          <View style={styles.statCard}>
-            <Text style={styles.statValue}>
-              {design.width} × {design.height}
-            </Text>
-            <Text style={styles.statLabel}>Dimensions (mm)</Text>
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Color Guide</Text>
-          {design.colorGuide?.length ? (
-            design.colorGuide.map((color, index) => (
-              <View
-                key={`${color.code}-${index}`}
-                style={styles.colorRow}
-              >
-                <View
-                  style={[
-                    styles.colorSwatch,
-                    { backgroundColor: getSwatchColor(color.colorName, color.code) },
-                    color.colorName.toLowerCase().includes('white') &&
-                      styles.whiteSwatch,
-                  ]}
+    <View style={styles.container}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={[
+          styles.content,
+          { paddingBottom: Math.max(insets.bottom, 16) + 16 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.heroSection}>
+          <View pointerEvents="none" style={styles.imageGlow} />
+          {design.imageUrl && !imageFailed ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open full-screen design image"
+              onPress={() => setIsImageFullScreen(true)}
+              style={styles.heroImageTapTarget}
+            >
+              <Image
+                source={{ uri: design.imageUrl }}
+                style={styles.heroImage}
+                resizeMode="contain"
+                onError={() => setImageFailed(true)}
+              />
+              <View pointerEvents="none" style={styles.expandIcon}>
+                <MaterialCommunityIcons
+                  name="fullscreen"
+                  size={22}
+                  color={theme.colors.onDark}
                 />
-                <Text style={styles.colorText}>
-                  <Text style={styles.colorNumber}>{index + 1}. </Text>
-                  {color.colorName.trim() && color.code.trim()
-                    ? `${color.colorName.trim()} - ${color.code.trim()}`
-                    : color.colorName.trim() || color.code.trim()}
-                </Text>
               </View>
-            ))
+            </Pressable>
           ) : (
-            <Text style={styles.secondaryText}>No color guide provided.</Text>
+            <View style={[styles.heroImage, styles.imagePlaceholder]}>
+              <Text style={styles.placeholderIcon}>🧵</Text>
+              <Text style={styles.placeholderText}>Image unavailable</Text>
+            </View>
           )}
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Notes</Text>
-          <View style={styles.notesCard}>
-            <Text style={styles.notesText}>
-              {design.notes?.trim() || 'No notes provided.'}
-            </Text>
+        <View style={styles.body}>
+          <Text style={styles.title}>{design.title}</Text>
+
+          <View style={styles.statsRow}>
+            <View style={styles.statCard}>
+              <View style={styles.statHeading}>
+                <MaterialCommunityIcons
+                  name="crosshairs-gps"
+                  size={18}
+                  color={theme.colors.primary}
+                />
+                <Text style={styles.statLabel}>Stitches</Text>
+              </View>
+              <Text style={styles.statValue}>
+                {new Intl.NumberFormat().format(design.stitchCount)}
+              </Text>
+            </View>
+
+            <View style={styles.statCard}>
+              <View style={styles.statHeading}>
+                <MaterialCommunityIcons
+                  name="ruler"
+                  size={18}
+                  color={theme.colors.primary}
+                />
+                <Text style={styles.statLabel}>Dim</Text>
+              </View>
+              <Text style={[styles.statValue, styles.dimensionValue]}>
+                {design.width} × {design.height} mm
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Color Guide</Text>
+            <View style={styles.colorCard}>
+              {design.colorGuide?.length ? (
+                design.colorGuide.map((color, index) => (
+                  <View key={`${color.code}-${index}`}>
+                    <View style={styles.colorRow}>
+                      <Text style={styles.colorNumber}>{index + 1}</Text>
+                      <View
+                        style={[
+                          styles.colorSwatch,
+                          { backgroundColor: getSwatchColor(color) },
+                          color.hexCode?.toUpperCase() === '#FFFFFF' &&
+                            styles.whiteSwatch,
+                        ]}
+                      />
+                      <View style={styles.colorDetails}>
+                        <Text style={styles.colorText}>
+                          {color.colorName.trim()} - {color.code.trim()}
+                        </Text>
+                        <Text style={styles.colorHexText}>
+                          {color.hexCode?.toUpperCase() || 'HEX not specified'}
+                        </Text>
+                      </View>
+                    </View>
+                    {index < design.colorGuide.length - 1 && (
+                      <View style={styles.divider} />
+                    )}
+                  </View>
+                ))
+              ) : (
+                <Text style={styles.secondaryText}>
+                  No color guide provided.
+                </Text>
+              )}
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Notes</Text>
+            <View style={styles.notesCard}>
+              <Ionicons
+                name="document-text-outline"
+                size={20}
+                color={theme.colors.primary}
+              />
+              <Text style={styles.notesText}>
+                {design.notes?.trim() || 'No notes provided.'}
+              </Text>
+            </View>
           </View>
         </View>
+      </ScrollView>
 
+      <View
+        style={[
+          styles.header,
+          { top: insets.top + 10 },
+        ]}
+      >
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: true }}
-          disabled
-          style={styles.downloadButton}
+          accessibilityLabel="Go back"
+          onPress={() => router.back()}
+          style={styles.headerButton}
         >
-          <Text style={styles.downloadText}>Download PDF</Text>
-          <Text style={styles.comingSoon}>Coming soon</Text>
+          <Ionicons name="arrow-back" size={22} color={theme.colors.ink} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            isFavorite ? 'Remove from favorites' : 'Add to favorites'
+          }
+          accessibilityState={{ selected: isFavorite }}
+          disabled={isUpdatingFavorite}
+          onPress={() => void handleToggleFavorite()}
+          style={styles.headerButton}
+        >
+          <Ionicons
+            name={isFavorite ? 'heart' : 'heart-outline'}
+            size={22}
+            color={isFavorite ? theme.colors.primary : theme.colors.steel}
+          />
         </Pressable>
       </View>
-    </ScrollView>
+
+      {design.imageUrl ? (
+        <Modal
+          visible={isImageFullScreen}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setIsImageFullScreen(false)}
+        >
+          <View style={styles.fullScreenModal}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close full-screen image"
+              onPress={() => setIsImageFullScreen(false)}
+              style={StyleSheet.absoluteFill}
+            />
+            <Image
+              pointerEvents="none"
+              source={{ uri: design.imageUrl }}
+              style={styles.fullScreenImage}
+              resizeMode="contain"
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close full-screen image"
+              onPress={() => setIsImageFullScreen(false)}
+              style={[styles.fullScreenCloseButton, { top: insets.top + 12 }]}
+            >
+              <Ionicons name="close" size={28} color={theme.colors.onDark} />
+            </Pressable>
+          </View>
+        </Modal>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surfaceSoft,
+  },
+  scrollView: {
+    flex: 1,
   },
   content: {
-    paddingBottom: 32,
+    flexGrow: 1,
+  },
+  heroSection: {
+    height: 340,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 40,
+  },
+  imageGlow: {
+    position: 'absolute',
+    width: '89%',
+    height: 292,
+    borderRadius: theme.radius.xxl,
+    backgroundColor: theme.colors.primarySoft,
+    opacity: 0.12,
+    shadowColor: theme.colors.primary,
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.32,
+    shadowRadius: 28,
+    elevation: 5,
   },
   heroImage: {
     width: '100%',
-    aspectRatio: 0.83,
-    borderBottomRightRadius: 22,
-    borderBottomLeftRadius: 22,
-    backgroundColor: '#F5F5F5',
+    height: '100%',
+  },
+  heroImageTapTarget: {
+    width: '85%',
+    height: 280,
+  },
+  expandIcon: {
+    position: 'absolute',
+    top: theme.spacing.sm,
+    right: theme.spacing.sm,
+    width: 38,
+    height: 38,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.full,
+    backgroundColor: 'rgba(0, 0, 0, 0.55)',
+  },
+  fullScreenModal: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.9)',
+  },
+  fullScreenImage: {
+    width: '100%',
+    height: '100%',
+  },
+  fullScreenCloseButton: {
+    position: 'absolute',
+    right: theme.spacing.lg,
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.full,
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
   },
   imagePlaceholder: {
     alignItems: 'center',
@@ -210,135 +469,184 @@ const styles = StyleSheet.create({
     fontSize: 48,
   },
   placeholderText: {
-    marginTop: 8,
-    color: '#777777',
-    fontSize: 14,
+    marginTop: theme.spacing.xs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
   },
   body: {
-    padding: 20,
+    paddingHorizontal: theme.spacing.lg,
+    paddingTop: theme.spacing.xxs,
   },
   title: {
-    marginBottom: 18,
-    color: '#222222',
-    fontSize: 27,
-    fontWeight: '700',
+    marginBottom: theme.spacing.lg,
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.bold,
+    fontSize: theme.fontSizes.heading3,
   },
   statsRow: {
     flexDirection: 'row',
-    gap: 12,
-    marginBottom: 24,
+    gap: theme.spacing.sm,
+    marginBottom: theme.spacing.xl,
   },
   statCard: {
     flex: 1,
-    minHeight: 82,
+    minHeight: 100,
     justifyContent: 'center',
-    padding: 14,
-    borderRadius: 12,
-    backgroundColor: '#F5F5F5',
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.hairline,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.canvas,
   },
-  statValue: {
-    color: '#2E7D32',
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  statLabel: {
-    marginTop: 5,
-    color: '#666666',
-    fontSize: 12,
-  },
-  section: {
-    marginBottom: 23,
-  },
-  sectionTitle: {
-    marginBottom: 12,
-    color: '#222222',
-    fontSize: 19,
-    fontWeight: '700',
-  },
-  colorRow: {
+  statHeading: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 42,
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.xs,
+  },
+  statLabel: {
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.caption,
+  },
+  statValue: {
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.heading4,
+  },
+  dimensionValue: {
+    fontSize: 17,
+  },
+  section: {
+    marginBottom: theme.spacing.xl,
+  },
+  sectionTitle: {
+    marginBottom: theme.spacing.sm,
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.heading5,
+  },
+  colorCard: {
+    paddingHorizontal: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.hairline,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.canvas,
+  },
+  colorRow: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  colorNumber: {
+    width: 28,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.bodySmall,
   },
   colorSwatch: {
     width: 22,
     height: 22,
-    marginRight: 11,
-    borderRadius: 11,
+    marginRight: theme.spacing.sm,
+    borderRadius: theme.radius.full,
     borderWidth: 1,
-    borderColor: 'rgba(0,0,0,0.12)',
+    borderColor: theme.colors.hairline,
   },
   whiteSwatch: {
-    borderColor: '#BDBDBD',
+    borderColor: theme.colors.steel,
   },
   colorText: {
-    color: '#444444',
-    fontSize: 15,
+    color: theme.colors.charcoal,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.bodySmall,
   },
-  colorNumber: {
-    color: '#222222',
-    fontWeight: '700',
+  colorDetails: {
+    flex: 1,
+  },
+  colorHexText: {
+    marginTop: theme.spacing.xxs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.micro,
+  },
+  divider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: theme.colors.hairlineSoft,
   },
   secondaryText: {
-    color: '#6A6A6A',
-    fontSize: 14,
+    paddingVertical: theme.spacing.md,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
   },
   notesCard: {
-    padding: 15,
-    borderRadius: 10,
-    backgroundColor: '#F5F5F5',
+    minHeight: 74,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: theme.spacing.sm,
+    padding: theme.spacing.md,
+    borderWidth: 1,
+    borderColor: theme.colors.hairline,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.surface,
   },
   notesText: {
-    color: '#555555',
-    fontSize: 14,
+    flex: 1,
+    color: theme.colors.charcoal,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
     lineHeight: 21,
   },
-  downloadButton: {
-    minHeight: 52,
+  header: {
+    position: 'absolute',
+    left: theme.spacing.lg,
+    right: theme.spacing.lg,
     flexDirection: 'row',
+    justifyContent: 'space-between',
+    zIndex: 10,
+    elevation: 10,
+  },
+  headerButton: {
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 9,
-    borderRadius: 10,
-    backgroundColor: '#E0E0E0',
-  },
-  downloadText: {
-    color: '#757575',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  comingSoon: {
-    color: '#757575',
-    fontSize: 12,
+    borderRadius: 22,
+    backgroundColor: theme.colors.canvas,
+    borderWidth: 1,
+    borderColor: theme.colors.hairline,
+    zIndex: 10,
   },
   stateContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 28,
-    backgroundColor: '#FFFFFF',
+    padding: theme.spacing.xl,
+    backgroundColor: theme.colors.surfaceSoft,
   },
   stateText: {
-    marginTop: 10,
-    color: '#666666',
-    fontSize: 15,
+    marginTop: theme.spacing.sm,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
     textAlign: 'center',
   },
   errorTitle: {
-    color: '#333333',
-    fontSize: 19,
-    fontWeight: '700',
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.heading5,
   },
   retryButton: {
-    marginTop: 18,
-    paddingHorizontal: 22,
-    paddingVertical: 11,
-    borderRadius: 8,
-    backgroundColor: '#2E7D32',
+    marginTop: theme.spacing.lg,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.primary,
   },
   retryText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
+    color: theme.colors.onPrimary,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.bodySmall,
   },
 });

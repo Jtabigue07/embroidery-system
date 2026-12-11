@@ -12,6 +12,16 @@ const colorGuideSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    hexCode: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+      validate: {
+        validator: (hexCode) => /^#[0-9A-F]{6}$/.test(hexCode),
+        message: 'hexCode must be a valid six-digit HEX color',
+      },
+    },
   },
   { _id: false }
 );

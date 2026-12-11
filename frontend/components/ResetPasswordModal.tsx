@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import axios from 'axios';
 import { resetUserPassword } from '../services/userService';
+import { theme } from '../constants/theme';
 
 type ResetPasswordModalProps = {
   visible: boolean;
@@ -107,7 +108,7 @@ export default function ResetPasswordModal({
               style={[styles.button, styles.primaryButton]}
             >
               {loading ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={theme.colors.onPrimary} />
               ) : (
                 <Text style={styles.primaryText}>Reset</Text>
               )}
@@ -124,16 +125,16 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     padding: 22,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: 'rgba(26,26,26,0.45)',
   },
   card: {
     padding: 20,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.canvas,
   },
   title: {
     marginBottom: 17,
-    color: '#222222',
+    color: theme.colors.ink,
     fontSize: 20,
     fontWeight: '700',
   },
@@ -142,9 +143,9 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     paddingHorizontal: 13,
     borderWidth: 1,
-    borderColor: '#DADADA',
-    borderRadius: 9,
-    color: '#222222',
+    borderColor: theme.colors.primarySoft,
+    borderRadius: theme.radius.md,
+    color: theme.colors.ink,
   },
   actions: {
     flexDirection: 'row',
@@ -158,20 +159,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
-    borderRadius: 9,
+    borderRadius: theme.radius.full,
   },
   cancelButton: {
-    backgroundColor: '#F0F0F0',
+    backgroundColor: theme.colors.surface,
   },
   cancelText: {
-    color: '#444444',
+    color: theme.colors.charcoal,
     fontWeight: '600',
   },
   primaryButton: {
-    backgroundColor: '#2E7D32',
+    backgroundColor: theme.colors.primary,
   },
   primaryText: {
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontWeight: '700',
   },
 });

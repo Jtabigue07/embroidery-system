@@ -34,13 +34,17 @@ const parseColorGuide = (value) => {
       typeof color.colorName !== 'string' ||
       !color.colorName.trim() ||
       typeof color.code !== 'string' ||
-      !color.code.trim()
+      !color.code.trim() ||
+      typeof color.hexCode !== 'string' ||
+      !/^#[0-9a-f]{6}$/i.test(color.hexCode.trim())
     ) {
       throw createHttpError(
         400,
-        'Each colorGuide entry must include colorName and code'
+        'Each colorGuide entry must include colorName, code, and a valid six-digit hexCode'
       );
     }
+
+    color.hexCode = color.hexCode.trim().toUpperCase();
   }
 
   return colorGuide;
@@ -80,6 +84,23 @@ const cleanupUploadedImage = async (publicId) => {
 };
 
 const isValidDesignId = (id) => mongoose.isValidObjectId(id);
+
+const parsePositiveIntegerQuery = (value, defaultValue, name) => {
+  if (value === undefined) {
+    return defaultValue;
+  }
+
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) {
+    throw createHttpError(400, `${name} must be a positive integer`);
+  }
+
+  const parsedValue = Number(value);
+  if (!Number.isSafeInteger(parsedValue) || parsedValue < 1) {
+    throw createHttpError(400, `${name} must be a positive integer`);
+  }
+
+  return parsedValue;
+};
 
 const createDesign = async (req, res) => {
   let uploadedImage;
@@ -127,8 +148,15 @@ const createDesign = async (req, res) => {
 
 const getDesigns = async (req, res) => {
   try {
-    const filter = {};
+    const query = {};
     const { search, color, sort } = req.query;
+    const page = parsePositiveIntegerQuery(req.query.page, 1, 'page');
+    const limit = parsePositiveIntegerQuery(req.query.limit, 10, 'limit');
+    const skip = (page - 1) * limit;
+
+    if (!Number.isSafeInteger(skip)) {
+      throw createHttpError(400, 'page and limit result in an invalid offset');
+    }
 
     if (search !== undefined) {
       if (typeof search !== 'string') {
@@ -150,7 +178,7 @@ const getDesigns = async (req, res) => {
           searchConditions.push({ stitchCount: numericSearch });
         }
 
-        filter.$or = searchConditions;
+        query.$or = searchConditions;
       }
     }
 
@@ -165,7 +193,7 @@ const getDesigns = async (req, res) => {
           /[.*+?^${}()|[\]\\]/g,
           '\\$&'
         );
-        filter.colorGuide = {
+        query.colorGuide = {
           $elemMatch: {
             $or: [
               { colorName: { $regex: escapedColor, $options: 'i' } },
@@ -185,8 +213,23 @@ const getDesigns = async (req, res) => {
         ? { stitchCount: sort === 'asc' ? 1 : -1 }
         : { createdAt: -1 };
 
-    const designs = await Design.find(filter).sort(sortOrder);
-    return res.json(designs);
+    const [results, totalDesigns] = await Promise.all([
+      Design.find(query).sort(sortOrder).skip(skip).limit(limit),
+      Design.countDocuments(query),
+    ]);
+    const designs = req.user
+      ? results
+      : results.map((design) => ({
+          _id: design._id,
+          imageUrl: design.imageUrl,
+        }));
+
+    return res.json({
+      designs,
+      page,
+      totalPages: Math.ceil(totalDesigns / limit),
+      totalDesigns,
+    });
   } catch (error) {
     return sendError(res, error);
   }
@@ -201,6 +244,13 @@ const getDesignById = async (req, res) => {
     const design = await Design.findById(req.params.id);
     if (!design) {
       return res.status(404).json({ message: 'Design not found' });
+    }
+
+    if (!req.user) {
+      return res.json({
+        _id: design._id,
+        imageUrl: design.imageUrl,
+      });
     }
 
     return res.json(design);

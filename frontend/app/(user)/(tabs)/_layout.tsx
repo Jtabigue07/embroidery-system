@@ -1,11 +1,14 @@
-import { Tabs } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
+import UserTabBar from '../../../components/UserTabBar';
+import { theme } from '../../../constants/theme';
 
 export default function UserTabsLayout() {
   return (
     <Tabs
+      tabBar={(props) => <UserTabBar {...props} />}
       screenOptions={{
-        headerTintColor: '#2E7D32',
-        tabBarActiveTintColor: '#2E7D32',
+        headerShown: false,
+        sceneStyle: { backgroundColor: theme.colors.canvas },
       }}
     >
       <Tabs.Screen name="catalog" options={{ title: 'Catalog' }} />

@@ -1,17 +1,18 @@
 import { Stack } from 'expo-router';
+import { theme } from '../../constants/theme';
 
 export default function UserLayout() {
   return (
     <Stack
       screenOptions={{
-        headerTintColor: '#2E7D32',
+        headerTintColor: theme.colors.primary,
         headerBackTitle: 'Back',
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen
         name="design/[id]"
-        options={{ title: 'Design Details' }}
+        options={{ headerShown: false }}
       />
     </Stack>
   );

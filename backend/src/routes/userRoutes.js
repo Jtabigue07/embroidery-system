@@ -1,6 +1,10 @@
 const express = require('express');
-const { adminOnly, protect } = require('../middleware/authMiddleware');
 const {
+  adminOnly,
+  protect,
+} = require('../middleware/authMiddleware');
+const {
+  toggleFavorite,
   getUsers,
   createUser,
   updateUserStatus,
@@ -10,6 +14,8 @@ const {
 } = require('../controllers/userController');
 
 const router = express.Router();
+
+router.post('/favorites/:designId', protect, toggleFavorite);
 
 router.use(protect, adminOnly);
 

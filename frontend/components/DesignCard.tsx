@@ -1,3 +1,4 @@
+import { FontAwesome6 } from '@expo/vector-icons';
 import { useState } from 'react';
 import {
   Image,
@@ -7,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import type { Design } from '../services/designService';
+import { theme } from '../constants/theme';
 
 type DesignCardProps = {
   design: Design;
@@ -40,9 +42,16 @@ export default function DesignCard({ design, onPress }: DesignCardProps) {
         <Text style={styles.title} numberOfLines={1}>
           {design.title}
         </Text>
-        <Text style={styles.meta}>
-          🪡 {new Intl.NumberFormat().format(design.stitchCount)} stitches
-        </Text>
+        <View style={styles.stitchMeta}>
+          <FontAwesome6
+            name="yarn"
+            size={13}
+            color={theme.colors.primary}
+          />
+          <Text style={styles.meta}>
+            {new Intl.NumberFormat().format(design.stitchCount)} stitches
+          </Text>
+        </View>
         <Text style={styles.meta}>
           {design.width} × {design.height} mm
         </Text>
@@ -55,14 +64,16 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 12,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#000000',
+    marginBottom: theme.spacing.md,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.canvas,
+    borderWidth: 1,
+    borderColor: theme.colors.primarySoft,
+    shadowColor: theme.colors.primary,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.08,
-    shadowRadius: 7,
+    shadowRadius: 8,
     elevation: 2,
   },
   pressed: {
@@ -71,8 +82,8 @@ const styles = StyleSheet.create({
   image: {
     width: 80,
     height: 80,
-    borderRadius: 8,
-    backgroundColor: '#F5F5F5',
+    borderRadius: theme.radius.md,
+    backgroundColor: theme.colors.surface,
   },
   imagePlaceholder: {
     alignItems: 'center',
@@ -84,17 +95,24 @@ const styles = StyleSheet.create({
   details: {
     flex: 1,
     justifyContent: 'center',
-    marginLeft: 14,
+    marginLeft: theme.spacing.md,
   },
   title: {
-    marginBottom: 7,
-    color: '#222222',
-    fontSize: 16,
-    fontWeight: '700',
+    marginBottom: theme.spacing.xs,
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.body,
+  },
+  stitchMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xxs,
+    marginTop: 3,
   },
   meta: {
     marginTop: 3,
-    color: '#626262',
-    fontSize: 13,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.caption,
   },
 });

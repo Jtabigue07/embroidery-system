@@ -1,5 +1,9 @@
 const express = require('express');
-const { adminOnly, protect } = require('../middleware/authMiddleware');
+const {
+  adminOnly,
+  optionalAuth,
+  protect,
+} = require('../middleware/authMiddleware');
 const { upload } = require('../middleware/uploadMiddleware');
 const {
   createDesign,
@@ -11,10 +15,11 @@ const {
 
 const router = express.Router();
 
+router.get('/', optionalAuth, getDesigns);
+router.get('/:id', optionalAuth, getDesignById);
+
 router.use(protect);
 
-router.get('/', getDesigns);
-router.get('/:id', getDesignById);
 router.post('/', adminOnly, upload.single('image'), createDesign);
 router.put('/:id', adminOnly, upload.single('image'), updateDesign);
 router.delete('/:id', adminOnly, deleteDesign);

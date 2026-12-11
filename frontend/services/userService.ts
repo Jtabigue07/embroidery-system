@@ -17,6 +17,19 @@ export type CreateUserInput = {
   role: UserRole;
 };
 
+export type FavoritesResponse = {
+  favorites: string[];
+};
+
+export const toggleFavorite = async (
+  designId: string
+): Promise<FavoritesResponse> => {
+  const response = await api.post<FavoritesResponse>(
+    `/users/favorites/${encodeURIComponent(designId)}`
+  );
+  return response.data;
+};
+
 export const getUsers = async (): Promise<ManagedUser[]> => {
   const response = await api.get<ManagedUser[]>('/users');
   return response.data;

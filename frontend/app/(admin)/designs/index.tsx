@@ -11,12 +11,14 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import axios from 'axios';
+import AdminHeader from '../../../components/AdminHeader';
 import DesignCard from '../../../components/DesignCard';
 import {
   deleteDesign,
-  getDesigns,
+  getAllDesigns,
   type Design,
 } from '../../../services/designService';
+import { theme } from '../../../constants/theme';
 
 export default function AdminDesignsScreen() {
   const router = useRouter();
@@ -35,7 +37,7 @@ export default function AdminDesignsScreen() {
     setError('');
 
     try {
-      setDesigns(await getDesigns());
+      setDesigns(await getAllDesigns());
     } catch (requestError) {
       const message = axios.isAxiosError<{ message?: string }>(requestError)
         ? requestError.response?.data?.message
@@ -116,7 +118,7 @@ export default function AdminDesignsScreen() {
           ]}
         >
           {deletingId === item._id ? (
-            <ActivityIndicator size="small" color="#B3261E" />
+            <ActivityIndicator size="small" color={theme.colors.brandError} />
           ) : (
             <Text style={styles.deleteText}>Delete</Text>
           )}
@@ -127,26 +129,33 @@ export default function AdminDesignsScreen() {
 
   if (loading && designs.length === 0) {
     return (
-      <View style={styles.centered}>
-        <ActivityIndicator size="large" color="#2E7D32" />
-        <Text style={styles.statusText}>Loading designs...</Text>
+      <View style={styles.container}>
+        <AdminHeader title="Designs" />
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text style={styles.statusText}>Loading designs...</Text>
+        </View>
       </View>
     );
   }
 
   if (error && designs.length === 0) {
     return (
-      <View style={styles.centered}>
-        <Text style={styles.errorText}>{error}</Text>
-        <Pressable style={styles.retryButton} onPress={() => void loadDesigns()}>
-          <Text style={styles.retryText}>Try Again</Text>
-        </Pressable>
+      <View style={styles.container}>
+        <AdminHeader title="Designs" />
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable style={styles.retryButton} onPress={() => void loadDesigns()}>
+            <Text style={styles.retryText}>Try Again</Text>
+          </Pressable>
+        </View>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      <AdminHeader title="Designs" />
       <FlatList
         data={designs}
         keyExtractor={(item) => item._id}
@@ -159,17 +168,14 @@ export default function AdminDesignsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void loadDesigns(true)}
-            tintColor="#2E7D32"
+            tintColor={theme.colors.primary}
           />
         }
         ListHeaderComponent={
           <View style={styles.listHeader}>
-            <View>
-              <Text style={styles.title}>Designs</Text>
-              <Text style={styles.count}>
-                {designs.length} {designs.length === 1 ? 'design' : 'designs'}
-              </Text>
-            </View>
+            <Text style={styles.count}>
+              {designs.length} {designs.length === 1 ? 'design' : 'designs'}
+            </Text>
             <Pressable
               accessibilityRole="button"
               onPress={openCreate}
@@ -210,10 +216,10 @@ export default function AdminDesignsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
+    backgroundColor: theme.colors.surfaceSoft,
   },
   listContent: {
-    padding: 16,
+    padding: theme.spacing.md,
     paddingBottom: 92,
   },
   emptyListContent: {
@@ -223,27 +229,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 18,
-  },
-  title: {
-    color: '#222222',
-    fontSize: 25,
-    fontWeight: '700',
+    marginBottom: theme.spacing.lg,
   },
   count: {
     marginTop: 3,
-    color: '#666666',
-    fontSize: 13,
+    color: theme.colors.steel,
+    fontSize: theme.fontSizes.caption,
   },
   addButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    borderRadius: 9,
-    backgroundColor: '#2E7D32',
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.primary,
   },
   addButtonText: {
-    color: '#FFFFFF',
-    fontSize: 13,
+    color: theme.colors.onPrimary,
+    fontSize: theme.fontSizes.caption,
     fontWeight: '700',
   },
   designItem: {
@@ -263,21 +264,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 13,
-    borderRadius: 8,
+    borderRadius: theme.radius.md,
   },
   editButton: {
-    backgroundColor: '#E5F2E6',
+    backgroundColor: theme.colors.surface,
   },
   editText: {
-    color: '#2E7D32',
+    color: theme.colors.primary,
     fontSize: 13,
     fontWeight: '700',
   },
   deleteButton: {
-    backgroundColor: '#FCE8E6',
+    backgroundColor: theme.colors.surface,
   },
   deleteText: {
-    color: '#B3261E',
+    color: theme.colors.brandError,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -293,16 +294,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 29,
-    backgroundColor: '#2E7D32',
+    backgroundColor: theme.colors.primary,
     elevation: 5,
-    shadowColor: '#000000',
+    shadowColor: theme.colors.primary,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.2,
     shadowRadius: 5,
   },
   fabText: {
     marginTop: -3,
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontSize: 36,
     lineHeight: 40,
   },
@@ -311,14 +312,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: theme.colors.surfaceSoft,
   },
   statusText: {
     marginTop: 12,
-    color: '#666666',
+    color: theme.colors.steel,
   },
   errorText: {
-    color: '#B3261E',
+    color: theme.colors.brandError,
     fontSize: 15,
     textAlign: 'center',
   },
@@ -327,10 +328,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 11,
     borderRadius: 8,
-    backgroundColor: '#2E7D32',
+    backgroundColor: theme.colors.primary,
   },
   retryText: {
-    color: '#FFFFFF',
+    color: theme.colors.onPrimary,
     fontWeight: '700',
   },
   emptyState: {
@@ -344,19 +345,19 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     marginTop: 10,
-    color: '#222222',
+    color: theme.colors.ink,
     fontSize: 18,
     fontWeight: '700',
   },
   emptyText: {
     marginTop: 7,
-    color: '#666666',
+    color: theme.colors.steel,
     fontSize: 14,
     textAlign: 'center',
   },
   inlineError: {
     paddingVertical: 10,
-    color: '#B3261E',
+    color: theme.colors.brandError,
     textAlign: 'center',
   },
 });
