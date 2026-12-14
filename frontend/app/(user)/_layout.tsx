@@ -14,6 +14,10 @@ export default function UserLayout() {
         name="design/[id]"
         options={{ headerShown: false }}
       />
+      <Stack.Screen
+        name="dst-test"
+        options={{ headerShown: false }}
+      />
     </Stack>
   );
 }

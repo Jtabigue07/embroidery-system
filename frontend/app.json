@@ -33,6 +33,14 @@
           "cameraPermission": "Allow Embroidery Catalog to take design photos.",
           "microphonePermission": false
         }
+      ],
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Allow $(PRODUCT_NAME) to access your photos.",
+          "savePhotosPermission": "Allow $(PRODUCT_NAME) to save photos."
+        }
       ]
     ],
     "extra": {

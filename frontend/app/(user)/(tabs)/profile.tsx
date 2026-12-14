@@ -101,6 +101,19 @@ export default function ProfileScreen() {
             </View>
           </View>
 
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/(user)/dst-test')}
+            style={({ pressed }) => [
+              styles.dstTestButton,
+              pressed && styles.dstTestButtonPressed,
+            ]}
+          >
+            <Feather name="scissors" size={19} color="#E91E63" />
+            <Text style={styles.dstTestButtonText}>Preview a DST file</Text>
+            <Feather name="chevron-right" size={19} color="#E91E63" />
+          </Pressable>
+
           <View style={styles.favoritesSection}>
             <Text style={styles.favoritesHeading}>My Favorites</Text>
             {isLoadingFavorites ? (
@@ -195,6 +208,27 @@ const styles = StyleSheet.create({
   },
   favoritesSection: {
     marginTop: 22,
+  },
+  dstTestButton: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 16,
+    paddingHorizontal: 16,
+    borderWidth: 1,
+    borderColor: '#F8BBD0',
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+  },
+  dstTestButtonText: {
+    flex: 1,
+    color: '#1A1A1A',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  dstTestButtonPressed: {
+    opacity: 0.78,
   },
   favoritesHeading: {
     marginBottom: 14,
