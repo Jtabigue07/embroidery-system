@@ -34,6 +34,7 @@ type StitchRendererProps = {
   height: number;
   bounds: StitchBounds;
   enable3D?: boolean;
+  customColors?: string[];
 };
 
 function buildPathData(stitches: StitchPoint[]) {
@@ -59,15 +60,18 @@ export default function StitchRenderer({
   height,
   bounds,
   enable3D = true,
+  customColors,
 }: StitchRendererProps) {
   const paths = useMemo(() => {
     return colorBlocks
       .map((block, index) => ({
         d: buildPathData(block),
-        color: STITCH_COLOR_PALETTE[index % STITCH_COLOR_PALETTE.length],
+        color:
+          customColors?.[index] ??
+          STITCH_COLOR_PALETTE[index % STITCH_COLOR_PALETTE.length],
       }))
       .filter((path) => path.d.length > 0);
-  }, [colorBlocks]);
+  }, [colorBlocks, customColors]);
 
   const viewBoxWidth = Math.max(bounds.maxX - bounds.minX, 1);
   const viewBoxHeight = Math.max(bounds.maxY - bounds.minY, 1);

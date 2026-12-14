@@ -30,6 +30,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import ColorPickerModal from '../../components/ColorPickerModal';
 import StitchRenderer, {
   STITCH_COLOR_PALETTE,
   type StitchBounds,
@@ -120,10 +121,12 @@ function ZoomableStitchPreview({
   design,
   previewRef,
   enable3D,
+  customColors,
 }: {
   design: ParsedDstResponse;
   previewRef: RefObject<ViewInstance | null>;
   enable3D: boolean;
+  customColors: string[];
 }) {
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -234,6 +237,7 @@ function ZoomableStitchPreview({
               height={design.height}
               bounds={design.bounds}
               enable3D={enable3D}
+              customColors={customColors}
             />
           </Animated.View>
         </View>
@@ -257,6 +261,9 @@ export default function DstTestScreen() {
   const [parsedDesign, setParsedDesign] =
     useState<ParsedDstResponse | null>(null);
   const [enable3D, setEnable3D] = useState(true);
+  const [customColors, setCustomColors] = useState<string[]>([]);
+  const [activeColorIndex, setActiveColorIndex] = useState<number | null>(null);
+  const [isColorModalVisible, setIsColorModalVisible] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [activeExport, setActiveExport] = useState<ExportAction | null>(null);
@@ -383,6 +390,8 @@ export default function DstTestScreen() {
     }
 
     setParsedDesign(null);
+    setCustomColors([]);
+    setActiveColorIndex(null);
     setIsParsing(true);
 
     try {
@@ -426,6 +435,7 @@ export default function DstTestScreen() {
         throw new Error('The parser returned invalid stitch data.');
       }
 
+      setActiveColorIndex((result.colorBlocks?.length ?? 0) > 0 ? 0 : null);
       setParsedDesign(result);
     } catch (error) {
       setErrorMessage(
@@ -441,6 +451,13 @@ export default function DstTestScreen() {
   const colorBlocks = parsedDesign?.colorBlocks ?? [];
   const colorChanges =
     parsedDesign?.color_changes ?? Math.max(colorBlocks.length - 1, 0);
+  const activeColor =
+    activeColorIndex === null
+      ? STITCH_COLOR_PALETTE[0]
+      : customColors[activeColorIndex] ??
+        STITCH_COLOR_PALETTE[
+          activeColorIndex % STITCH_COLOR_PALETTE.length
+        ];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
@@ -501,12 +518,25 @@ export default function DstTestScreen() {
             {colorBlocks.length > 0 ? (
               <View style={styles.legend}>
                 {colorBlocks.map((_, index) => (
-                  <View key={index} style={styles.legendItem}>
+                  <Pressable
+                    key={index}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Select Color ${index + 1}`}
+                    accessibilityState={{
+                      selected: activeColorIndex === index,
+                    }}
+                    onPress={() => setActiveColorIndex(index)}
+                    style={[
+                      styles.legendItem,
+                      activeColorIndex === index && styles.legendItemActive,
+                    ]}
+                  >
                     <View
                       style={[
                         styles.legendSwatch,
                         {
                           backgroundColor:
+                            customColors[index] ??
                             STITCH_COLOR_PALETTE[
                               index % STITCH_COLOR_PALETTE.length
                             ],
@@ -516,21 +546,44 @@ export default function DstTestScreen() {
                     <Text style={styles.legendText}>
                       Color {index + 1}
                     </Text>
-                  </View>
+                  </Pressable>
                 ))}
+              </View>
+            ) : null}
+            {colorBlocks.length > 0 ? (
+              <View style={styles.legendActions}>
+                <Text style={styles.activeColorLabel}>
+                  {activeColorIndex === null
+                    ? 'Select a color block'
+                    : `Selected: Color ${activeColorIndex + 1}`}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={customColors.length === 0}
+                  onPress={() => setCustomColors([])}
+                  style={({ pressed }) => [
+                    styles.resetColorsButton,
+                    customColors.length === 0 &&
+                      styles.resetColorsButtonDisabled,
+                    pressed && styles.exportButtonPressed,
+                  ]}
+                >
+                  <Text style={styles.resetColorsText}>Reset Colors</Text>
+                </Pressable>
               </View>
             ) : null}
             <ZoomableStitchPreview
               design={parsedDesign}
               previewRef={previewRef}
               enable3D={enable3D}
+              customColors={customColors}
             />
             {!enable3D ? (
               <Text style={styles.renderingIndicator}>
                 3D effect off · simplified preview
               </Text>
             ) : null}
-            <View style={styles.exportActions}>
+            <View style={styles.previewTools}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`3D effect ${enable3D ? 'on' : 'off'}`}
@@ -555,6 +608,31 @@ export default function DstTestScreen() {
                   3D
                 </Text>
               </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  activeColorIndex === null
+                    ? 'Select a color block before changing color'
+                    : `Change Color ${activeColorIndex + 1}`
+                }
+                disabled={activeColorIndex === null}
+                onPress={() => setIsColorModalVisible(true)}
+                style={({ pressed }) => [
+                  styles.colorButton,
+                  activeColorIndex === null &&
+                    styles.colorButtonDisabled,
+                  pressed && styles.exportButtonPressed,
+                ]}
+              >
+                <Feather
+                  name="droplet"
+                  size={17}
+                  color={theme.colors.onPrimary}
+                />
+                <Text style={styles.exportButtonText}>Change Color</Text>
+              </Pressable>
+            </View>
+            <View style={styles.exportActions}>
               <Pressable
                 accessibilityRole="button"
                 disabled={activeExport !== null}
@@ -640,6 +718,19 @@ export default function DstTestScreen() {
           </View>
         )}
       </ScrollView>
+      <ColorPickerModal
+        visible={isColorModalVisible && activeColorIndex !== null}
+        onClose={() => setIsColorModalVisible(false)}
+        initialColor={activeColor}
+        onSelectColor={(hex) => {
+          if (activeColorIndex === null) return;
+          setCustomColors((previous) => {
+            const next = [...previous];
+            next[activeColorIndex] = hex;
+            return next;
+          });
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -726,15 +817,49 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.xxs,
+    paddingHorizontal: theme.spacing.xs,
+    paddingVertical: theme.spacing.xxs,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: theme.radius.full,
+  },
+  legendItemActive: {
+    borderColor: theme.colors.primary,
+    backgroundColor: theme.colors.primarySoft,
   },
   legendSwatch: {
     width: 12,
     height: 12,
+    borderWidth: 1,
+    borderColor: '#BDBDBD',
     borderRadius: theme.radius.full,
   },
   legendText: {
     color: theme.colors.steel,
     fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.caption,
+  },
+  legendActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: theme.spacing.sm,
+  },
+  activeColorLabel: {
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.caption,
+  },
+  resetColorsButton: {
+    paddingHorizontal: theme.spacing.xs,
+    paddingVertical: theme.spacing.xxs,
+  },
+  resetColorsButtonDisabled: {
+    opacity: 0.45,
+  },
+  resetColorsText: {
+    color: theme.colors.primary,
+    fontFamily: theme.fonts.semiBold,
     fontSize: theme.fontSizes.caption,
   },
   previewCard: {
@@ -798,14 +923,14 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.bodySmall,
     textAlign: 'center',
   },
-  exportActions: {
+  previewTools: {
     flexDirection: 'row',
     gap: theme.spacing.xs,
     marginTop: theme.spacing.md,
   },
   toggle3DButton: {
     minHeight: 46,
-    flex: 0.65,
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: theme.spacing.xs,
@@ -826,6 +951,25 @@ const styles = StyleSheet.create({
   },
   toggle3DButtonTextInactive: {
     color: theme.colors.ink,
+  },
+  colorButton: {
+    minHeight: 46,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.xxs,
+    paddingHorizontal: theme.spacing.xs,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.primary,
+  },
+  colorButtonDisabled: {
+    opacity: 0.55,
+  },
+  exportActions: {
+    flexDirection: 'row',
+    gap: theme.spacing.xs,
+    marginTop: theme.spacing.xs,
   },
   exportButton: {
     minHeight: 46,
