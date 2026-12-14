@@ -46,8 +46,11 @@ def home():
     return jsonify({'message': 'DST Parser API is running 🧵'})
 
 
-@app.route('/parse-dst', methods=['POST'])
+@app.route('/parse-dst', methods=['POST', 'OPTIONS'])
 def parse_dst():
+    if request.method == 'OPTIONS':
+        return '', 204
+
     try:
         if 'file' not in request.files:
             return jsonify({'error': 'No file uploaded'}), 400
