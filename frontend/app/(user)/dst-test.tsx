@@ -1,4 +1,4 @@
-import { Feather } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library/legacy';
@@ -31,6 +31,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ColorPickerModal from '../../components/ColorPickerModal';
+import RulerOverlay from '../../components/RulerOverlay';
 import StitchRenderer, {
   STITCH_COLOR_PALETTE,
   type StitchBounds,
@@ -122,11 +123,13 @@ function ZoomableStitchPreview({
   previewRef,
   enable3D,
   customColors,
+  showRuler,
 }: {
   design: ParsedDstResponse;
   previewRef: RefObject<ViewInstance | null>;
   enable3D: boolean;
   customColors: string[];
+  showRuler: boolean;
 }) {
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -217,11 +220,13 @@ function ZoomableStitchPreview({
   };
 
   return (
-    <View style={styles.previewCard}>
+    <View
+      ref={previewRef}
+      collapsable={false}
+      style={styles.previewCard}
+    >
       <GestureDetector gesture={previewGesture}>
         <View
-          ref={previewRef}
-          collapsable={false}
           style={styles.gestureViewport}
           onLayout={(event) => {
             viewportWidth.value = event.nativeEvent.layout.width;
@@ -242,6 +247,11 @@ function ZoomableStitchPreview({
           </Animated.View>
         </View>
       </GestureDetector>
+      <RulerOverlay
+        visible={showRuler}
+        width={design.width}
+        height={design.height}
+      />
       {isZoomed ? (
         <Pressable
           accessibilityRole="button"
@@ -261,6 +271,7 @@ export default function DstTestScreen() {
   const [parsedDesign, setParsedDesign] =
     useState<ParsedDstResponse | null>(null);
   const [enable3D, setEnable3D] = useState(true);
+  const [showRuler, setShowRuler] = useState(false);
   const [customColors, setCustomColors] = useState<string[]>([]);
   const [activeColorIndex, setActiveColorIndex] = useState<number | null>(null);
   const [isColorModalVisible, setIsColorModalVisible] = useState(false);
@@ -577,6 +588,7 @@ export default function DstTestScreen() {
               previewRef={previewRef}
               enable3D={enable3D}
               customColors={customColors}
+              showRuler={showRuler}
             />
             {!enable3D ? (
               <Text style={styles.renderingIndicator}>
@@ -584,30 +596,63 @@ export default function DstTestScreen() {
               </Text>
             ) : null}
             <View style={styles.previewTools}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`3D effect ${enable3D ? 'on' : 'off'}`}
-                accessibilityState={{ selected: enable3D }}
-                onPress={() => setEnable3D((enabled) => !enabled)}
-                style={({ pressed }) => [
-                  styles.toggle3DButton,
-                  enable3D
-                    ? styles.toggle3DButtonActive
-                    : styles.toggle3DButtonInactive,
-                  pressed && styles.exportButtonPressed,
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.toggle3DButtonText,
+              <View style={styles.previewToggleRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`3D effect ${enable3D ? 'on' : 'off'}`}
+                  accessibilityState={{ selected: enable3D }}
+                  onPress={() => setEnable3D((enabled) => !enabled)}
+                  style={({ pressed }) => [
+                    styles.toggle3DButton,
                     enable3D
-                      ? styles.toggle3DButtonTextActive
-                      : styles.toggle3DButtonTextInactive,
+                      ? styles.toggle3DButtonActive
+                      : styles.toggle3DButtonInactive,
+                    pressed && styles.exportButtonPressed,
                   ]}
                 >
-                  3D
-                </Text>
-              </Pressable>
+                  <Text
+                    style={[
+                      styles.toggle3DButtonText,
+                      enable3D
+                        ? styles.toggle3DButtonTextActive
+                        : styles.toggle3DButtonTextInactive,
+                    ]}
+                  >
+                    3D
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Ruler ${showRuler ? 'on' : 'off'}`}
+                  accessibilityState={{ selected: showRuler }}
+                  onPress={() => setShowRuler((visible) => !visible)}
+                  style={({ pressed }) => [
+                    styles.rulerButton,
+                    showRuler
+                      ? styles.rulerButtonActive
+                      : styles.rulerButtonInactive,
+                    pressed && styles.exportButtonPressed,
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name="ruler"
+                    size={18}
+                    color={
+                      showRuler ? theme.colors.onPrimary : theme.colors.ink
+                    }
+                  />
+                  <Text
+                    style={[
+                      styles.toggle3DButtonText,
+                      showRuler
+                        ? styles.toggle3DButtonTextActive
+                        : styles.toggle3DButtonTextInactive,
+                    ]}
+                  >
+                    Ruler
+                  </Text>
+                </Pressable>
+              </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -863,6 +908,7 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.caption,
   },
   previewCard: {
+    position: 'relative',
     width: '100%',
     height: 300,
     overflow: 'hidden',
@@ -924,9 +970,12 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   previewTools: {
-    flexDirection: 'row',
     gap: theme.spacing.xs,
     marginTop: theme.spacing.md,
+  },
+  previewToggleRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.xs,
   },
   toggle3DButton: {
     minHeight: 46,
@@ -965,6 +1014,22 @@ const styles = StyleSheet.create({
   },
   colorButtonDisabled: {
     opacity: 0.55,
+  },
+  rulerButton: {
+    minHeight: 46,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.xxs,
+    paddingHorizontal: theme.spacing.xs,
+    borderRadius: theme.radius.lg,
+  },
+  rulerButtonActive: {
+    backgroundColor: theme.colors.primary,
+  },
+  rulerButtonInactive: {
+    backgroundColor: '#E0E0E0',
   },
   exportActions: {
     flexDirection: 'row',
