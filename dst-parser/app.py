@@ -4,7 +4,15 @@ import pyembroidery
 import io
 
 app = Flask(__name__)
-CORS(app)
+CORS(
+    app,
+    resources={
+        r"/*": {
+            "origins": "*",
+            "methods": ["GET", "POST", "OPTIONS"],
+        }
+    },
+)
 
 
 def _serialize_stitches(pattern_stitches):

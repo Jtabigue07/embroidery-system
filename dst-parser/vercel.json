@@ -8,8 +8,12 @@
   ],
   "routes": [
     {
+      "src": "/parse-dst",
+      "methods": ["POST", "OPTIONS"],
+      "dest": "app.py"
+    },
+    {
       "src": "/(.*)",
-      "methods": ["GET", "HEAD", "POST", "OPTIONS"],
       "dest": "app.py"
     }
   ]
