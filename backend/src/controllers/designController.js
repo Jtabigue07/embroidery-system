@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const axios = require('axios');
 const cloudinary = require('../config/cloudinary');
 const Design = require('../models/Design');
 const uploadToCloudinary = require('../utils/uploadToCloudinary');
@@ -10,6 +11,55 @@ const createHttpError = (statusCode, message) => {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+};
+
+const parseDstFile = async (file) => {
+  const parserUrl = process.env.DST_PARSER_URL;
+  if (!parserUrl) {
+    throw createHttpError(503, 'DST parser URL is not configured');
+  }
+
+  const formData = new FormData();
+  formData.append(
+    'file',
+    new Blob([file.buffer], {
+      type: file.mimetype || 'application/octet-stream',
+    }),
+    file.originalname || 'design.dst'
+  );
+
+  try {
+    const response = await axios.post(parserUrl, formData, {
+      headers: {
+        Accept: 'application/json',
+      },
+      timeout: 60000,
+      maxBodyLength: Infinity,
+      maxContentLength: Infinity,
+    });
+
+    if (!response.data || response.data.success !== true) {
+      throw createHttpError(
+        502,
+        response.data?.error || 'DST parser returned an invalid response'
+      );
+    }
+
+    return response.data;
+  } catch (error) {
+    if (error.statusCode) {
+      throw error;
+    }
+
+    console.error('DST parser request failed:', error.message);
+    const parserMessage = error.response?.data?.error;
+    throw createHttpError(
+      502,
+      typeof parserMessage === 'string'
+        ? parserMessage
+        : 'Unable to parse the DST file'
+    );
+  }
 };
 
 const parseColorGuide = (value) => {
@@ -106,7 +156,10 @@ const createDesign = async (req, res) => {
   let uploadedImage;
 
   try {
-    if (!req.file) {
+    const imageFile = req.files?.image?.[0];
+    const dstFile = req.files?.dstFile?.[0];
+
+    if (!imageFile) {
       throw createHttpError(400, 'An image file is required');
     }
 
@@ -126,7 +179,12 @@ const createDesign = async (req, res) => {
       designData.notes = body.notes;
     }
 
-    uploadedImage = await uploadToCloudinary(req.file.buffer);
+    if (dstFile) {
+      designData.dstData = await parseDstFile(dstFile);
+      designData.hasDst = true;
+    }
+
+    uploadedImage = await uploadToCloudinary(imageFile.buffer);
     if (!uploadedImage.secure_url || !uploadedImage.public_id) {
       throw new Error('Cloudinary upload result is missing image identifiers');
     }
@@ -285,9 +343,16 @@ const updateDesign = async (req, res) => {
       design.colorGuide = parseColorGuide(body.colorGuide);
     }
 
+    const dstFile = req.files?.dstFile?.[0];
+    if (dstFile) {
+      design.dstData = await parseDstFile(dstFile);
+      design.hasDst = true;
+    }
+
     const previousImagePublicId = design.imagePublicId;
-    if (req.file) {
-      uploadedImage = await uploadToCloudinary(req.file.buffer);
+    const imageFile = req.files?.image?.[0];
+    if (imageFile) {
+      uploadedImage = await uploadToCloudinary(imageFile.buffer);
       if (!uploadedImage.secure_url || !uploadedImage.public_id) {
         throw new Error('Cloudinary upload result is missing image identifiers');
       }

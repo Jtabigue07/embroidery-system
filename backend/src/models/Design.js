@@ -57,6 +57,14 @@ const designSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    dstData: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    hasDst: {
+      type: Boolean,
+      default: false,
+    },
     notes: {
       type: String,
       default: '',
