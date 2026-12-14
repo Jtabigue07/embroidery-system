@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import Svg, { Path } from 'react-native-svg';
 
 export type StitchPoint = {
@@ -33,6 +33,7 @@ type StitchRendererProps = {
   width: number;
   height: number;
   bounds: StitchBounds;
+  enable3D?: boolean;
 };
 
 function buildPathData(stitches: StitchPoint[]) {
@@ -57,6 +58,7 @@ export default function StitchRenderer({
   width,
   height,
   bounds,
+  enable3D = true,
 }: StitchRendererProps) {
   const paths = useMemo(() => {
     return colorBlocks
@@ -79,13 +81,40 @@ export default function StitchRenderer({
       accessibilityLabel={`Stitch design preview, ${width} by ${height}`}
     >
       {paths.map((path, index) => (
-        <Path
-          key={index}
-          d={path.d}
-          stroke={path.color}
-          strokeWidth={1}
-          fill="none"
-        />
+        <Fragment key={index}>
+          {enable3D ? (
+            <Path
+              d={path.d}
+              transform="translate(1 1)"
+              stroke="#000000"
+              strokeOpacity={0.28}
+              strokeWidth={1.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          ) : null}
+          <Path
+            d={path.d}
+            stroke={path.color}
+            strokeWidth={1}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            fill="none"
+          />
+          {enable3D ? (
+            <Path
+              d={path.d}
+              transform="translate(-0.5 -0.5)"
+              stroke="#FFFFFF"
+              strokeOpacity={0.55}
+              strokeWidth={0.45}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          ) : null}
+        </Fragment>
       ))}
     </Svg>
   );

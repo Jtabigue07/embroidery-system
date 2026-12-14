@@ -1,15 +1,21 @@
 import { Feather } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as MediaLibrary from 'expo-media-library/legacy';
+import * as Print from 'expo-print';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import * as Sharing from 'expo-sharing';
+import { captureRef } from 'react-native-view-shot';
+import { useRef, useState, type RefObject } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type ViewInstance,
 } from 'react-native';
 import {
   Gesture,
@@ -108,10 +114,16 @@ function getParserError(payload: unknown, status: number) {
   return `The parser request failed (HTTP ${status}).`;
 }
 
+type ExportAction = 'save' | 'share' | 'print';
+
 function ZoomableStitchPreview({
   design,
+  previewRef,
+  enable3D,
 }: {
   design: ParsedDstResponse;
+  previewRef: RefObject<ViewInstance | null>;
+  enable3D: boolean;
 }) {
   const scale = useSharedValue(1);
   const savedScale = useSharedValue(1);
@@ -205,6 +217,8 @@ function ZoomableStitchPreview({
     <View style={styles.previewCard}>
       <GestureDetector gesture={previewGesture}>
         <View
+          ref={previewRef}
+          collapsable={false}
           style={styles.gestureViewport}
           onLayout={(event) => {
             viewportWidth.value = event.nativeEvent.layout.width;
@@ -219,6 +233,7 @@ function ZoomableStitchPreview({
               width={design.width}
               height={design.height}
               bounds={design.bounds}
+              enable3D={enable3D}
             />
           </Animated.View>
         </View>
@@ -241,8 +256,104 @@ export default function DstTestScreen() {
   const router = useRouter();
   const [parsedDesign, setParsedDesign] =
     useState<ParsedDstResponse | null>(null);
+  const [enable3D, setEnable3D] = useState(true);
   const [isParsing, setIsParsing] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [activeExport, setActiveExport] = useState<ExportAction | null>(null);
+  const previewRef = useRef<ViewInstance>(null);
+
+  const capturePreview = async () => {
+    if (!previewRef.current) {
+      throw new Error('The stitch preview is not ready to capture.');
+    }
+
+    return captureRef(previewRef.current, {
+      format: 'png',
+      quality: 1,
+      result: 'tmpfile',
+    });
+  };
+
+  const runExport = async (
+    action: ExportAction,
+    task: () => Promise<void>
+  ) => {
+    setActiveExport(action);
+    try {
+      await task();
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'An unexpected error occurred.';
+      const actionLabel =
+        action === 'save' ? 'save' : action === 'share' ? 'share' : 'print';
+      Alert.alert(`Unable to ${actionLabel} preview`, message);
+    } finally {
+      setActiveExport(null);
+    }
+  };
+
+  const savePreview = () =>
+    runExport('save', async () => {
+      const permission = await MediaLibrary.requestPermissionsAsync(true);
+      if (!permission.granted) {
+        Alert.alert(
+          'Permission required',
+          'Allow photo library access to save the stitch preview.'
+        );
+        return;
+      }
+
+      const uri = await capturePreview();
+      await MediaLibrary.saveToLibraryAsync(uri);
+      Alert.alert('Image saved', 'The stitch preview was saved to your gallery.');
+    });
+
+  const sharePreview = () =>
+    runExport('share', async () => {
+      if (!(await Sharing.isAvailableAsync())) {
+        throw new Error('Sharing is not available on this device.');
+      }
+
+      const uri = await capturePreview();
+      await Sharing.shareAsync(uri, {
+        mimeType: 'image/png',
+        dialogTitle: 'Share stitch preview',
+      });
+    });
+
+  const printPreview = () =>
+    runExport('print', async () => {
+      if (!parsedDesign) {
+        throw new Error('Parse a DST file before printing its preview.');
+      }
+
+      const uri = await capturePreview();
+      const imageSource = uri
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;');
+      const stats = `${parsedDesign.stitch_count.toLocaleString()} stitches · ${parsedDesign.width} × ${parsedDesign.height} mm · ${colorChanges} color changes`;
+      const html = `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <style>
+              body { font-family: sans-serif; padding: 24px; text-align: center; }
+              h1 { font-size: 20px; }
+              p { color: #555; }
+              img { display: block; width: 100%; max-height: 80vh; object-fit: contain; }
+            </style>
+          </head>
+          <body>
+            <h1>DST Stitch Preview</h1>
+            <p>${stats}</p>
+            <img src="${imageSource}" alt="Embroidery stitch preview" />
+          </body>
+        </html>
+      `;
+
+      await Print.printAsync({ html });
+    });
 
   const pickAndParseFile = async () => {
     setErrorMessage('');
@@ -409,7 +520,111 @@ export default function DstTestScreen() {
                 ))}
               </View>
             ) : null}
-            <ZoomableStitchPreview design={parsedDesign} />
+            <ZoomableStitchPreview
+              design={parsedDesign}
+              previewRef={previewRef}
+              enable3D={enable3D}
+            />
+            {!enable3D ? (
+              <Text style={styles.renderingIndicator}>
+                3D effect off · simplified preview
+              </Text>
+            ) : null}
+            <View style={styles.exportActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`3D effect ${enable3D ? 'on' : 'off'}`}
+                accessibilityState={{ selected: enable3D }}
+                onPress={() => setEnable3D((enabled) => !enabled)}
+                style={({ pressed }) => [
+                  styles.toggle3DButton,
+                  enable3D
+                    ? styles.toggle3DButtonActive
+                    : styles.toggle3DButtonInactive,
+                  pressed && styles.exportButtonPressed,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.toggle3DButtonText,
+                    enable3D
+                      ? styles.toggle3DButtonTextActive
+                      : styles.toggle3DButtonTextInactive,
+                  ]}
+                >
+                  3D
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={activeExport !== null}
+                onPress={() => void savePreview()}
+                style={({ pressed }) => [
+                  styles.exportButton,
+                  (pressed || activeExport !== null) &&
+                    styles.exportButtonPressed,
+                ]}
+              >
+                {activeExport === 'save' ? (
+                  <ActivityIndicator size="small" color={theme.colors.onPrimary} />
+                ) : (
+                  <Feather
+                    name="download"
+                    size={17}
+                    color={theme.colors.onPrimary}
+                  />
+                )}
+                <Text style={styles.exportButtonText}>
+                  {activeExport === 'save' ? 'Saving' : 'Save'}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={activeExport !== null}
+                onPress={() => void sharePreview()}
+                style={({ pressed }) => [
+                  styles.exportButton,
+                  (pressed || activeExport !== null) &&
+                    styles.exportButtonPressed,
+                ]}
+              >
+                {activeExport === 'share' ? (
+                  <ActivityIndicator size="small" color={theme.colors.onPrimary} />
+                ) : (
+                  <Feather
+                    name="share-2"
+                    size={17}
+                    color={theme.colors.onPrimary}
+                  />
+                )}
+                <Text style={styles.exportButtonText}>
+                  {activeExport === 'share' ? 'Sharing' : 'Share'}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                disabled={activeExport !== null}
+                onPress={() => void printPreview()}
+                style={({ pressed }) => [
+                  styles.exportButton,
+                  (pressed || activeExport !== null) &&
+                    styles.exportButtonPressed,
+                ]}
+              >
+                {activeExport === 'print' ? (
+                  <ActivityIndicator size="small" color={theme.colors.onPrimary} />
+                ) : (
+                  <Feather
+                    name="printer"
+                    size={17}
+                    color={theme.colors.onPrimary}
+                  />
+                )}
+                <Text style={styles.exportButtonText}>
+                  {activeExport === 'print' ? 'Printing' : 'Print'}
+                </Text>
+              </Pressable>
+            </View>
           </>
         ) : isParsing ? (
           <View style={styles.previewPlaceholder}>
@@ -558,6 +773,13 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.semiBold,
     fontSize: theme.fontSizes.caption,
   },
+  renderingIndicator: {
+    marginTop: theme.spacing.xs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.caption,
+    textAlign: 'center',
+  },
   previewPlaceholder: {
     minHeight: 300,
     alignItems: 'center',
@@ -575,5 +797,53 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.regular,
     fontSize: theme.fontSizes.bodySmall,
     textAlign: 'center',
+  },
+  exportActions: {
+    flexDirection: 'row',
+    gap: theme.spacing.xs,
+    marginTop: theme.spacing.md,
+  },
+  toggle3DButton: {
+    minHeight: 46,
+    flex: 0.65,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: theme.spacing.xs,
+    borderRadius: theme.radius.lg,
+  },
+  toggle3DButtonActive: {
+    backgroundColor: theme.colors.primary,
+  },
+  toggle3DButtonInactive: {
+    backgroundColor: '#E0E0E0',
+  },
+  toggle3DButtonText: {
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.button,
+  },
+  toggle3DButtonTextActive: {
+    color: theme.colors.onPrimary,
+  },
+  toggle3DButtonTextInactive: {
+    color: theme.colors.ink,
+  },
+  exportButton: {
+    minHeight: 46,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: theme.spacing.xxs,
+    paddingHorizontal: theme.spacing.xs,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.primary,
+  },
+  exportButtonPressed: {
+    opacity: 0.78,
+  },
+  exportButtonText: {
+    color: theme.colors.onPrimary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.button,
   },
 });
