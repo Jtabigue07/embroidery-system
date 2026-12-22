@@ -37,6 +37,24 @@ const getErrorMessage = (error: unknown) =>
       ? error.message
       : 'Unable to load designs. Please try again.';
 
+const getErrorDetails = (error: unknown) => ({
+  message: error instanceof Error ? error.message : String(error),
+  code: isAxiosError(error) ? error.code : undefined,
+  status: isAxiosError(error) ? error.response?.status : undefined,
+});
+
+const isNetworkError = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error);
+  return (
+    (isAxiosError(error) &&
+      (!error.response ||
+        error.code === 'ERR_NETWORK' ||
+        error.code === 'ECONNABORTED' ||
+        error.code === 'ETIMEDOUT')) ||
+    /network error|network request failed|failed to fetch/i.test(message)
+  );
+};
+
 export default function CatalogScreen() {
   const router = useRouter();
   const { user } = useAuth();
@@ -72,7 +90,67 @@ export default function CatalogScreen() {
     }
     setErrorMessage('');
 
+    const showCachedDesigns = async (fallbackMessage: string) => {
+      console.log('[catalog] Attempting cached catalog fallback.');
+      try {
+        const cachedDesigns = await getDesignsFromCache();
+        if (currentRequestId !== requestId.current) return;
+
+        hasMoreRef.current = false;
+        setHasMore(false);
+        if (cachedDesigns.length > 0) {
+          setDesigns(cachedDesigns);
+          setPage(1);
+          setShowingOfflineCache(true);
+          setErrorMessage('');
+        } else {
+          setShowingOfflineCache(false);
+          setErrorMessage(fallbackMessage);
+        }
+      } catch (cacheError) {
+        if (currentRequestId !== requestId.current) return;
+
+        console.error('[catalog] Failed to load cached designs.', {
+          ...getErrorDetails(cacheError),
+        });
+        setHasMore(false);
+        hasMoreRef.current = false;
+        setShowingOfflineCache(false);
+        setErrorMessage(
+          `${fallbackMessage} Cached designs could not be loaded: ${
+            cacheError instanceof Error
+              ? cacheError.message
+              : 'Unknown cache error.'
+          }`
+        );
+      }
+    };
+
     try {
+      let isOffline = false;
+      try {
+        const networkState = await Network.getNetworkStateAsync();
+        console.log('[catalog] Network state before fetch.', {
+          isConnected: networkState.isConnected,
+          isInternetReachable: networkState.isInternetReachable,
+        });
+        isOffline =
+          networkState.isConnected === false ||
+          networkState.isInternetReachable === false;
+      } catch (networkError) {
+        console.warn('[catalog] Unable to read network state.', {
+          ...getErrorDetails(networkError),
+        });
+      }
+
+      if (isOffline) {
+        console.log('[catalog] Device is offline; skipping catalog request.');
+        await showCachedDesigns(
+          'You are offline and no cached designs are available.'
+        );
+        return;
+      }
+
       const result = await getDesigns({ page: 1, limit: PAGE_SIZE });
       if (currentRequestId !== requestId.current) return;
 
@@ -91,36 +169,12 @@ export default function CatalogScreen() {
         setHasMore(moreAvailable);
       }
     } catch (error) {
+      console.log('[catalog] Catalog request failed.', {
+        ...getErrorDetails(error),
+        isNetworkError: isNetworkError(error),
+      });
       if (currentRequestId === requestId.current) {
-        try {
-          const cachedDesigns = await getDesignsFromCache();
-          if (currentRequestId !== requestId.current) return;
-
-          hasMoreRef.current = false;
-          setHasMore(false);
-          if (cachedDesigns.length > 0) {
-            setDesigns(cachedDesigns);
-            setPage(1);
-            setShowingOfflineCache(true);
-            setErrorMessage('');
-          } else {
-            setShowingOfflineCache(false);
-            setErrorMessage(getErrorMessage(error));
-          }
-        } catch (cacheError) {
-          if (currentRequestId === requestId.current) {
-            setHasMore(false);
-            hasMoreRef.current = false;
-            setShowingOfflineCache(false);
-            setErrorMessage(
-              `${getErrorMessage(error)} Cached designs could not be loaded: ${
-                cacheError instanceof Error
-                  ? cacheError.message
-                  : 'Unknown cache error.'
-              }`
-            );
-          }
-        }
+        await showCachedDesigns(getErrorMessage(error));
       }
     } finally {
       if (currentRequestId === requestId.current) {
@@ -153,18 +207,28 @@ export default function CatalogScreen() {
       const result = await getDesigns({ page: nextPage, limit: PAGE_SIZE });
       if (currentRequestId !== requestId.current) return;
 
-      setDesigns((currentDesigns) => {
-        const existingIds = new Set(currentDesigns.map((design) => design._id));
-        return [
-          ...currentDesigns,
-          ...result.designs.filter((design) => !existingIds.has(design._id)),
-        ];
-      });
+      const existingIds = new Set(designs.map((design) => design._id));
+      const updatedDesigns = [
+        ...designs,
+        ...result.designs.filter((design) => !existingIds.has(design._id)),
+      ];
+      setDesigns(updatedDesigns);
+      try {
+        await saveDesignsToCache(updatedDesigns);
+      } catch (cacheError) {
+        console.warn('[catalog] Unable to cache loaded catalog pages.', {
+          ...getErrorDetails(cacheError),
+        });
+      }
       setPage(result.page);
       const moreAvailable = result.page < result.totalPages;
       hasMoreRef.current = moreAvailable;
       setHasMore(moreAvailable);
     } catch (error) {
+      console.log('[catalog] Loading another catalog page failed.', {
+        ...getErrorDetails(error),
+        isNetworkError: isNetworkError(error),
+      });
       if (currentRequestId === requestId.current) {
         try {
           const cachedDesigns = await getDesignsFromCache();
@@ -198,7 +262,7 @@ export default function CatalogScreen() {
         setLoadingMore(false);
       }
     }
-  }, [hasMore, isRefreshing, loading, page]);
+  }, [designs, hasMore, isRefreshing, loading, page]);
 
   const handleRefresh = useCallback(async () => {
     try {

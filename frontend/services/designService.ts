@@ -75,12 +75,47 @@ const isCachedDesign = (value: unknown): value is Design =>
 export const saveDesignsToCache = async (
   designs: Design[]
 ): Promise<void> => {
-  await AsyncStorage.setItem(DESIGNS_CACHE_KEY, JSON.stringify(designs));
+  console.log('[offline-cache] Saving catalog designs.', {
+    key: DESIGNS_CACHE_KEY,
+    count: designs.length,
+  });
+  try {
+    await AsyncStorage.setItem(DESIGNS_CACHE_KEY, JSON.stringify(designs));
+    console.log('[offline-cache] Catalog designs saved.', {
+      key: DESIGNS_CACHE_KEY,
+      count: designs.length,
+    });
+  } catch (error) {
+    console.error('[offline-cache] Failed to save catalog designs.', {
+      key: DESIGNS_CACHE_KEY,
+      error,
+    });
+    throw error;
+  }
 };
 
 export const getDesignsFromCache = async (): Promise<Design[]> => {
-  const cachedValue = await AsyncStorage.getItem(DESIGNS_CACHE_KEY);
-  if (!cachedValue) return [];
+  console.log('[offline-cache] Reading catalog designs.', {
+    key: DESIGNS_CACHE_KEY,
+  });
+
+  let cachedValue: string | null;
+  try {
+    cachedValue = await AsyncStorage.getItem(DESIGNS_CACHE_KEY);
+  } catch (error) {
+    console.error('[offline-cache] Failed to read catalog designs.', {
+      key: DESIGNS_CACHE_KEY,
+      error,
+    });
+    throw error;
+  }
+
+  if (cachedValue === null) {
+    console.log('[offline-cache] Catalog cache miss.', {
+      key: DESIGNS_CACHE_KEY,
+    });
+    return [];
+  }
 
   try {
     const parsedValue: unknown = JSON.parse(cachedValue);
@@ -88,10 +123,24 @@ export const getDesignsFromCache = async (): Promise<Design[]> => {
       throw new Error('Cached design data has an invalid format.');
     }
 
+    console.log('[offline-cache] Catalog cache hit.', {
+      key: DESIGNS_CACHE_KEY,
+      count: parsedValue.length,
+    });
     return parsedValue;
   } catch (error) {
-    console.warn('Unable to read cached catalog designs:', error);
-    await AsyncStorage.removeItem(DESIGNS_CACHE_KEY);
+    console.error('[offline-cache] Cached catalog data is invalid.', {
+      key: DESIGNS_CACHE_KEY,
+      error,
+    });
+    try {
+      await AsyncStorage.removeItem(DESIGNS_CACHE_KEY);
+    } catch (removeError) {
+      console.warn('[offline-cache] Failed to remove invalid catalog cache.', {
+        key: DESIGNS_CACHE_KEY,
+        error: removeError,
+      });
+    }
     return [];
   }
 };

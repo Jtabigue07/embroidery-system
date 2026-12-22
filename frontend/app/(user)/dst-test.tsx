@@ -39,7 +39,9 @@ import StitchRenderer, {
 } from '../../components/StitchRenderer';
 import { theme } from '../../constants/theme';
 
-const PARSE_DST_URL = 'http://192.168.1.6:5001/parse-dst';
+const PARSE_DST_URL =
+  process.env.EXPO_PUBLIC_DST_PARSER_URL ||
+  'https://embroidery-system-zlpa.vercel.app/parse-dst';
 
 type ParsedDstResponse = {
   success: true;
