@@ -8,11 +8,12 @@ export default function UserTabsLayout() {
       tabBar={(props) => <UserTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: theme.colors.canvas },
+        sceneStyle: { backgroundColor: theme.colors.background },
       }}
     >
       <Tabs.Screen name="catalog" options={{ title: 'Catalog' }} />
       <Tabs.Screen name="search" options={{ title: 'Search' }} />
+      <Tabs.Screen name="favorites" options={{ title: 'Favorites' }} />
       <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );

@@ -1,9 +1,11 @@
 import { Feather } from '@expo/vector-icons';
 import { isAxiosError } from 'axios';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
+  ImageBackground,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -17,9 +19,31 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import { theme } from '../constants/theme';
 
+const AUTH = {
+  buttonGradient: ['#F5A3B8', '#B79CE8'] as const,
+  card: 'rgba(255, 255, 255, 0.85)',
+  cardBorder: 'rgba(255, 255, 255, 0.65)',
+  heading: '#1A1A1A',
+  subtitle: '#777777',
+  backText: '#333333',
+  inputBg: '#FFFFFF',
+  inputBorder: '#EAE3EE',
+  placeholder: '#A8A0B2',
+  iconMuted: '#8B8596',
+  fallbackBg: '#F3EADF',
+};
+
+let BG_IMAGE: number | undefined;
+try {
+  BG_IMAGE = require('../assets/embroidery-bg.webp');
+} catch {
+  BG_IMAGE = undefined;
+}
+
 export default function LoginScreen() {
   const { signIn } = useAuth();
   const router = useRouter();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -35,6 +59,7 @@ export default function LoginScreen() {
   };
 
   const handleLogin = async () => {
+    if (isSubmitting) return;
     setErrorMessage('');
     setIsSubmitting(true);
 
@@ -47,7 +72,9 @@ export default function LoginScreen() {
         );
       } else {
         setErrorMessage(
-          error instanceof Error ? error.message : 'Unable to log in. Try again.'
+          error instanceof Error
+            ? error.message
+            : 'Unable to log in. Try again.'
         );
       }
     } finally {
@@ -56,47 +83,67 @@ export default function LoginScreen() {
   };
 
   return (
-    <View style={styles.gradient}>
-      <SafeAreaView style={styles.safeArea}>
+    <View style={styles.root}>
+      {BG_IMAGE ? (
+        <ImageBackground
+          source={BG_IMAGE}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFill}
+        >
+          <View style={styles.bgVeil} />
+        </ImageBackground>
+      ) : (
+        <>
+          <LinearGradient
+            colors={['#F7EFE5', '#F3E6DD', '#F2E3EA']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View pointerEvents="none" style={styles.fallbackBlobTop} />
+          <View pointerEvents="none" style={styles.fallbackBlobBottom} />
+        </>
+      )}
+
+      <SafeAreaView style={styles.safeArea} edges={['top']}>
         <KeyboardAvoidingView
           style={styles.keyboardView}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
+          {/* Back button — pinned at top, doesn't affect card centering */}
+          <View style={styles.topBar}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              onPress={handleBack}
+              disabled={isSubmitting}
+              hitSlop={12}
+              style={({ pressed }) => [styles.back, pressed && styles.pressed]}
+            >
+              <Feather name="chevron-left" size={20} color={AUTH.backText} />
+              <Text style={styles.backText}>Back</Text>
+            </Pressable>
+          </View>
+
+          {/* Card centered in remaining space */}
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.topBar}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Go back"
-                style={({ pressed }) => [
-                  styles.backButton,
-                  pressed && styles.pressed,
-                ]}
-                onPress={handleBack}
-                disabled={isSubmitting}
-              >
-                <Feather
-                  name="arrow-left"
-                  size={22}
-                  color={theme.colors.ink}
-                />
-              </Pressable>
-            </View>
-
-            <View style={styles.header}>
+            <View style={styles.card}>
               <Text style={styles.title}>Welcome Back</Text>
-              <Text style={styles.subtitle}>Login to your account</Text>
-            </View>
+              <Text style={styles.subtitle}>
+                Ready to continue your embroidery journey?{'\n'}
+                Your work is waiting inside.
+              </Text>
 
-            <View style={styles.form}>
+              {/* Email */}
               <View style={styles.inputWrapper}>
                 <Feather
                   name="mail"
-                  size={20}
-                  color={theme.colors.stone}
+                  size={19}
+                  color={AUTH.iconMuted}
                   style={styles.leftIcon}
                 />
                 <TextInput
@@ -104,21 +151,23 @@ export default function LoginScreen() {
                   value={email}
                   onChangeText={setEmail}
                   placeholder="Email address"
-                  placeholderTextColor={theme.colors.stone}
+                  placeholderTextColor={AUTH.placeholder}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
                   autoComplete="email"
                   textContentType="emailAddress"
                   editable={!isSubmitting}
+                  returnKeyType="next"
                 />
               </View>
 
+              {/* Password */}
               <View style={styles.inputWrapper}>
                 <Feather
                   name="lock"
-                  size={20}
-                  color={theme.colors.stone}
+                  size={19}
+                  color={AUTH.iconMuted}
                   style={styles.leftIcon}
                 />
                 <TextInput
@@ -126,13 +175,13 @@ export default function LoginScreen() {
                   value={password}
                   onChangeText={setPassword}
                   placeholder="Password"
-                  placeholderTextColor={theme.colors.stone}
+                  placeholderTextColor={AUTH.placeholder}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   autoComplete="password"
                   textContentType="password"
                   editable={!isSubmitting}
-                  onSubmitEditing={handleLogin}
+                  onSubmitEditing={() => void handleLogin()}
                   returnKeyType="go"
                 />
                 <Pressable
@@ -141,37 +190,47 @@ export default function LoginScreen() {
                     showPassword ? 'Hide password' : 'Show password'
                   }
                   onPress={() => setShowPassword((prev) => !prev)}
-                  hitSlop={8}
+                  hitSlop={10}
                   style={styles.eyeButton}
                 >
                   <Feather
                     name={showPassword ? 'eye-off' : 'eye'}
-                    size={20}
-                    color={theme.colors.stone}
+                    size={19}
+                    color={AUTH.iconMuted}
                   />
                 </Pressable>
               </View>
 
+              {/* Error */}
               {errorMessage ? (
                 <Text accessibilityRole="alert" style={styles.error}>
                   {errorMessage}
                 </Text>
               ) : null}
 
+              {/* Primary button */}
               <Pressable
                 accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.primaryButton,
-                  (pressed || isSubmitting) && styles.buttonPressed,
-                ]}
-                onPress={handleLogin}
+                accessibilityLabel="Login"
+                onPress={() => void handleLogin()}
                 disabled={isSubmitting}
+                style={({ pressed }) => [
+                  styles.buttonWrap,
+                  (pressed || isSubmitting) && styles.pressed,
+                ]}
               >
-                {isSubmitting ? (
-                  <ActivityIndicator color={theme.colors.onPrimary} />
-                ) : (
-                  <Text style={styles.primaryButtonText}>Login</Text>
-                )}
+                <LinearGradient
+                  colors={AUTH.buttonGradient}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={styles.button}
+                >
+                  {isSubmitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.buttonText}>Login</Text>
+                  )}
+                </LinearGradient>
               </Pressable>
             </View>
           </ScrollView>
@@ -182,101 +241,152 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  gradient: {
+  root: {
     flex: 1,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: AUTH.fallbackBg,
   },
-  safeArea: {
-    flex: 1,
+  bgVeil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(255, 250, 245, 0.18)',
   },
-  keyboardView: {
-    flex: 1,
+  fallbackBlobTop: {
+    position: 'absolute',
+    top: -90,
+    right: -70,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(245, 163, 184, 0.30)',
   },
+  fallbackBlobBottom: {
+    position: 'absolute',
+    bottom: -110,
+    left: -80,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: 'rgba(183, 156, 232, 0.25)',
+  },
+
+  safeArea: { flex: 1 },
+  keyboardView: { flex: 1 },
+
+  topBar: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+  },
+  back: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 2,
+    paddingVertical: 8,
+    paddingHorizontal: 2,
+  },
+  backText: {
+    color: AUTH.backText,
+    fontFamily: theme.fonts.medium,
+    fontSize: theme.fontSizes.bodySmall,
+  },
+  pressed: { opacity: 0.75 },
+
+  // Centered card area
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: theme.spacing.xl,
-    paddingTop: theme.spacing.sm,
-    paddingBottom: theme.spacing.xxl,
-  },
-  topBar: {
-    alignItems: 'flex-start',
-    marginBottom: theme.spacing.xxl,
-  },
-  backButton: {
-    width: 44,
-    height: 44,
-    borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.canvas,
-    alignItems: 'center',
     justifyContent: 'center',
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 16,
+  },
+
+  card: {
+    padding: 24,
+    borderRadius: 32,
+    backgroundColor: AUTH.card,
     borderWidth: 1,
-    borderColor: theme.colors.primarySoft,
+    borderColor: AUTH.cardBorder,
+    shadowColor: '#5B4B73',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.16,
+    shadowRadius: 28,
+    elevation: 10,
   },
-  pressed: {
-    opacity: 0.75,
-  },
-  header: {
-    marginBottom: theme.spacing.xxl,
-  },
+
   title: {
-    fontFamily: theme.fonts.semiBold,
-    fontSize: theme.fontSizes.heading3,
-    color: theme.colors.ink,
-    marginBottom: theme.spacing.xs,
+    color: AUTH.heading,
+    fontFamily: theme.fonts.extraBold,
+    fontSize: 30,
+    textAlign: 'center',
+    marginTop: 4,
+    marginBottom: 10,
   },
   subtitle: {
+    color: AUTH.subtitle,
     fontFamily: theme.fonts.regular,
-    fontSize: theme.fontSizes.body,
-    color: theme.colors.steel,
+    fontSize: theme.fontSizes.bodySmall,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginBottom: 26,
   },
-  form: {
-    width: '100%',
-  },
+
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.canvas,
+    height: 54,
+    paddingHorizontal: 18,
+    marginBottom: 14,
+    borderRadius: 26,
     borderWidth: 1,
-    borderColor: theme.colors.primarySoft,
-    borderRadius: theme.radius.md,
-    height: 48,
-    paddingHorizontal: theme.spacing.md,
-    marginBottom: theme.spacing.md,
+    borderColor: AUTH.inputBorder,
+    backgroundColor: AUTH.inputBg,
   },
   leftIcon: {
-    marginRight: theme.spacing.sm,
+    marginRight: 10,
   },
   input: {
     flex: 1,
     height: '100%',
+    color: AUTH.heading,
     fontFamily: theme.fonts.regular,
-    fontSize: theme.fontSizes.body,
-    color: theme.colors.ink,
+    fontSize: theme.fontSizes.bodySmall,
   },
   eyeButton: {
-    marginLeft: 8,
+    marginLeft: 6,
     padding: 4,
   },
+
   error: {
-    marginBottom: theme.spacing.sm,
+    marginTop: -4,
+    marginBottom: 12,
     color: theme.colors.brandError,
     fontFamily: theme.fonts.regular,
-    fontSize: theme.fontSizes.bodySmall,
+    fontSize: theme.fontSizes.caption,
+    textAlign: 'center',
   },
-  primaryButton: {
-    minHeight: 48,
+
+  buttonWrap: {
+    marginTop: 10,
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.primary,
+    overflow: 'hidden',
+    shadowColor: '#C98FB5',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.32,
+    shadowRadius: 18,
+    elevation: 8,
+  },
+  button: {
+    height: 56,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: theme.spacing.xs,
+    borderRadius: theme.radius.full,
   },
-  buttonPressed: {
-    opacity: 0.85,
-  },
-  primaryButtonText: {
-    color: theme.colors.onPrimary,
-    fontFamily: theme.fonts.medium,
-    fontSize: theme.fontSizes.bodySmall,
+  buttonText: {
+    color: '#FFFFFF',
+    fontFamily: theme.fonts.bold,
+    fontSize: theme.fontSizes.body,
   },
 });
