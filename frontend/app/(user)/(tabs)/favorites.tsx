@@ -3,7 +3,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   StyleSheet,
   Text,
@@ -15,6 +14,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DesignCard from '../../../components/DesignCard';
+import { SkeletonCard } from '../../../components/Skeleton';
 import { useAuth } from '../../../context/AuthContext';
 import { getAllDesigns, type Design } from '../../../services/designService';
 import { theme } from '../../../constants/theme';
@@ -98,8 +98,10 @@ export default function FavoritesScreen() {
         </View>
 
         {loading ? (
-          <View style={styles.state}>
-            <ActivityIndicator color={theme.colors.primary} />
+          <View style={styles.loadingList}>
+            {[0, 1, 2].map((item) => (
+              <SkeletonCard key={item} />
+            ))}
           </View>
         ) : error ? (
           <View style={styles.state}>
@@ -150,6 +152,11 @@ const styles = StyleSheet.create({
   listContent: {
     paddingHorizontal: 16,
     paddingBottom: 120,
+  },
+  loadingList: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 8,
   },
   state: {
     flex: 1,

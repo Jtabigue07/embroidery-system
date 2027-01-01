@@ -25,6 +25,8 @@ import {
 } from '../../../services/designService';
 import { theme } from '../../../constants/theme';
 import DesignCard from '../../../components/DesignCard';
+import BannerCarousel from '../../../components/BannerCarousel';
+import { SkeletonCard } from '../../../components/Skeleton';
 
 const PAGE_SIZE = 6;
 
@@ -294,6 +296,8 @@ export default function CatalogScreen() {
         </Pressable>
       </View>
 
+      <BannerCarousel />
+
       {designs.length > 0 ? (
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>All Designs</Text>
@@ -364,10 +368,11 @@ export default function CatalogScreen() {
             ) : undefined
           }
           ListEmptyComponent={
-            loading ? (
-              <View style={styles.stateContainer}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
-                <Text style={styles.stateText}>Loading designs...</Text>
+            loading && !showingOfflineCache ? (
+              <View>
+                {[0, 1, 2].map((item) => (
+                  <SkeletonCard key={item} />
+                ))}
               </View>
             ) : errorMessage ? (
               <View style={styles.stateContainer}>

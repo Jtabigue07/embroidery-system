@@ -26,6 +26,7 @@ const login = async (req, res) => {
     _id: user._id,
     email: user.email,
     role: user.role,
+    avatarUrl: user.avatarUrl || '',
     favorites: (user.favorites || []).map((favorite) => favorite.toString()),
     token: generateToken(user._id),
   });

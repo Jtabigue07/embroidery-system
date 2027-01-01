@@ -1,8 +1,12 @@
 import { Feather } from '@expo/vector-icons';
+import { isAxiosError } from 'axios';
+import * as ImagePicker from 'expo-image-picker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
+  ActivityIndicator,
+  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -14,6 +18,8 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { theme } from '../../../constants/theme';
+import { Skeleton } from '../../../components/Skeleton';
+import { uploadMyAvatar } from '../../../services/userService';
 import {
   clearRecentViews,
   getRecentViews,
@@ -30,15 +36,17 @@ function getInitials(email?: string): string {
 }
 
 export default function ProfileScreen() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, updateAvatar } = useAuth();
   const router = useRouter();
   const [errorMessage, setErrorMessage] = useState('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [pendingAvatarUrl, setPendingAvatarUrl] = useState<string | null>(null);
   const [recentViews, setRecentViews] = useState<RecentViewItem[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
   const [recentKey, setRecentKey] = useState(0);
 
-  const avatarUrl = (user as { avatarUrl?: string | null } | null)?.avatarUrl ?? null;
+  const avatarUrl = pendingAvatarUrl || user?.avatarUrl || null;
   const initials = getInitials(user?.email);
 
   const loadRecent = useCallback(async () => {
@@ -61,6 +69,61 @@ export default function ProfileScreen() {
   const handleClearRecent = async () => {
     await clearRecentViews();
     setRecentViews([]);
+  };
+
+  const handleEditAvatar = async () => {
+    if (isUploadingAvatar) return;
+
+    setIsUploadingAvatar(true);
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert(
+          'Photo library access needed',
+          'Allow photo library access in your device settings to choose a profile picture.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (result.canceled || result.assets.length === 0) return;
+
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 5 * 1024 * 1024) {
+        Alert.alert(
+          'Image is too large',
+          'Choose a profile picture smaller than 5 MB.'
+        );
+        return;
+      }
+
+      setPendingAvatarUrl(asset.uri);
+      const updatedUser = await uploadMyAvatar(asset);
+      if (!updatedUser.avatarUrl) {
+        throw new Error('The server did not return the updated profile photo.');
+      }
+
+      updateAvatar(updatedUser.avatarUrl);
+      setPendingAvatarUrl(null);
+      Alert.alert('Profile photo updated', 'Your new photo is now on your profile.');
+    } catch (error) {
+      setPendingAvatarUrl(null);
+      const message = isAxiosError<{ message?: string }>(error)
+        ? error.response?.data?.message
+        : undefined;
+      Alert.alert(
+        'Unable to update profile photo',
+        message || (error instanceof Error ? error.message : 'Please try again.')
+      );
+    } finally {
+      setIsUploadingAvatar(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -93,15 +156,40 @@ export default function ProfileScreen() {
         >
           {/* Profile card with avatar */}
           <View style={styles.profileCard}>
-            <View style={styles.avatarRing}>
-              {avatarUrl ? (
-                <Image
-                  source={{ uri: avatarUrl }}
-                  style={styles.avatarImage}
-                />
-              ) : (
-                <Text style={styles.avatarInitials}>{initials}</Text>
-              )}
+            <View style={styles.avatarWrap}>
+              <View style={styles.avatarRing}>
+                {avatarUrl ? (
+                  <Image
+                    source={{ uri: avatarUrl }}
+                    style={styles.avatarImage}
+                  />
+                ) : (
+                  <Text style={styles.avatarInitials}>{initials}</Text>
+                )}
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit profile photo"
+                disabled={isUploadingAvatar}
+                onPress={() => void handleEditAvatar()}
+                style={({ pressed }) => [
+                  styles.editAvatarButton,
+                  pressed && styles.buttonPressed,
+                ]}
+              >
+                {isUploadingAvatar ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={theme.colors.onPrimary}
+                  />
+                ) : (
+                  <Feather
+                    name="camera"
+                    size={15}
+                    color={theme.colors.onPrimary}
+                  />
+                )}
+              </Pressable>
             </View>
             <Text style={styles.email} numberOfLines={2}>
               {user?.email || 'No email available'}
@@ -129,7 +217,22 @@ export default function ProfileScreen() {
 
           <View style={styles.recentCard}>
             {recentLoading ? (
-              <Text style={styles.recentEmpty}>Loading recent views...</Text>
+              <View style={styles.recentSkeletonList}>
+                {[0, 1, 2].map((item) => (
+                  <View key={item} style={styles.recentSkeletonRow}>
+                    <Skeleton width={52} height={52} borderRadius={12} />
+                    <View style={styles.recentSkeletonInfo}>
+                      <Skeleton width="70%" height={14} borderRadius={6} />
+                      <Skeleton
+                        width="42%"
+                        height={11}
+                        borderRadius={6}
+                        style={styles.recentSkeletonMeta}
+                      />
+                    </View>
+                  </View>
+                ))}
+              </View>
             ) : recentViews.length === 0 ? (
               <View style={styles.recentEmptyWrap}>
                 <Feather name="clock" size={22} color={theme.colors.primary} />
@@ -247,12 +350,31 @@ const styles = StyleSheet.create({
     height: 92,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
     borderWidth: 2,
     borderColor: theme.colors.hairline,
     borderRadius: 46,
     backgroundColor: theme.colors.surface,
     overflow: 'hidden',
+  },
+  avatarWrap: {
+    position: 'relative',
+    width: 92,
+    height: 92,
+    marginBottom: 14,
+  },
+  editAvatarButton: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 3,
+    borderColor: theme.colors.canvas,
+    borderRadius: 17,
+    backgroundColor: theme.colors.primary,
+    ...theme.shadows.card,
   },
   avatarImage: {
     width: '100%',
@@ -312,6 +434,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 10,
+  },
+  recentSkeletonList: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  recentSkeletonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  recentSkeletonInfo: {
+    flex: 1,
+    gap: 7,
+    marginLeft: 12,
+  },
+  recentSkeletonMeta: {
+    marginTop: 0,
   },
   recentThumb: {
     width: 52,

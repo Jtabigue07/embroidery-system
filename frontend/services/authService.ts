@@ -8,6 +8,7 @@ export type AuthUser = {
   email: string;
   role: UserRole;
   favorites: string[];
+  avatarUrl?: string;
 };
 
 type LoginResponse = AuthUser & {

@@ -24,6 +24,14 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    avatarUrl: {
+      type: String,
+      default: '',
+    },
+    avatarPublicId: {
+      type: String,
+      default: '',
+    },
     favorites: [
       {
         type: mongoose.Schema.Types.ObjectId,

@@ -22,6 +22,7 @@ import {
   type ManagedUser,
 } from '../../../services/userService';
 import { theme } from '../../../constants/theme';
+import { Skeleton } from '../../../components/Skeleton';
 
 const getErrorMessage = (error: unknown) =>
   axios.isAxiosError<{ message?: string }>(error)
@@ -229,9 +230,26 @@ export default function AdminUsersScreen() {
     return (
       <View style={styles.container}>
         <AdminHeader title="Users" />
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={styles.stateText}>Loading users...</Text>
+        <View style={styles.skeletonList}>
+          {[0, 1, 2].map((item) => (
+            <View key={item} style={styles.userCard}>
+              <Skeleton width="68%" height={16} borderRadius={6} />
+              <View style={styles.skeletonBadges}>
+                <Skeleton width={54} height={24} borderRadius={12} />
+                <Skeleton width={58} height={24} borderRadius={12} />
+              </View>
+              <View style={styles.skeletonActions}>
+                {[0, 1, 2].map((action) => (
+                  <Skeleton
+                    key={action}
+                    width={88}
+                    height={35}
+                    borderRadius={theme.radius.full}
+                  />
+                ))}
+              </View>
+            </View>
+          ))}
         </View>
       </View>
     );
@@ -470,6 +488,10 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.75,
   },
+  skeletonList: {
+    flex: 1,
+    padding: theme.spacing.md,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',
@@ -477,9 +499,16 @@ const styles = StyleSheet.create({
     padding: 24,
     backgroundColor: theme.colors.surfaceSoft,
   },
-  stateText: {
-    marginTop: 12,
-    color: theme.colors.steel,
+  skeletonBadges: {
+    flexDirection: 'row',
+    gap: 7,
+    marginTop: 10,
+  },
+  skeletonActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 14,
   },
   errorText: {
     color: theme.colors.brandError,

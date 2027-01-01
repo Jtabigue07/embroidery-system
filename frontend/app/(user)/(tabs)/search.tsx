@@ -5,7 +5,6 @@ import { isAxiosError } from 'axios';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   ScrollView,
@@ -18,6 +17,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DesignCard from '../../../components/DesignCard';
 import FilterModal from '../../../components/FilterModal';
+import { SkeletonCard } from '../../../components/Skeleton';
 import {
   getAllDesigns,
   type Design,
@@ -302,9 +302,10 @@ export default function SearchScreen() {
         </View>
 
         {isLoading ? (
-          <View style={styles.stateContainer}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
-            <Text style={styles.stateText}>Searching designs...</Text>
+          <View style={styles.loadingResults}>
+            {[0, 1, 2].map((item) => (
+              <SkeletonCard key={item} />
+            ))}
           </View>
         ) : errorMessage ? (
           <View style={styles.stateContainer}>
@@ -474,16 +475,16 @@ const styles = StyleSheet.create({
     color: theme.colors.stone,
     fontSize: theme.fontSizes.caption,
   },
+  loadingResults: {
+    flex: 1,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+  },
   stateContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 28,
-  },
-  stateText: {
-    marginTop: 12,
-    color: theme.colors.stone,
-    fontSize: theme.fontSizes.bodySmall,
   },
   errorText: {
     color: theme.colors.brandError,

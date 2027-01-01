@@ -7,7 +7,7 @@ const upload = multer({
   },
   fileFilter: (req, file, callback) => {
     if (
-      file.fieldname === 'image' &&
+      ['image', 'avatar'].includes(file.fieldname) &&
       file.mimetype &&
       file.mimetype.startsWith('image/')
     ) {

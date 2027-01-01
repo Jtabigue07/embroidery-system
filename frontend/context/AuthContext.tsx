@@ -27,6 +27,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateFavorites: (favorites: string[]) => void;
+  updateAvatar: (avatarUrl: string) => void;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -98,6 +99,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     );
   }, []);
 
+  const updateAvatar = useCallback((avatarUrl: string) => {
+    setUser((currentUser) =>
+      currentUser ? { ...currentUser, avatarUrl } : currentUser
+    );
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
@@ -106,8 +113,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
       signIn,
       signOut,
       updateFavorites,
+      updateAvatar,
     }),
-    [user, token, isLoading, signIn, signOut, updateFavorites]
+    [user, token, isLoading, signIn, signOut, updateFavorites, updateAvatar]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

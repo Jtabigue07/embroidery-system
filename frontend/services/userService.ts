@@ -1,3 +1,4 @@
+import type { ImagePickerAsset } from 'expo-image-picker';
 import api from './api';
 
 export type UserRole = 'admin' | 'user';
@@ -19,6 +20,39 @@ export type CreateUserInput = {
 
 export type FavoritesResponse = {
   favorites: string[];
+};
+
+export type AvatarUploadResult = {
+  _id: string;
+  email: string;
+  role: UserRole;
+  isActive: boolean;
+  avatarUrl: string;
+};
+
+export const uploadMyAvatar = async (
+  asset: ImagePickerAsset
+): Promise<AvatarUploadResult> => {
+  const formData = new FormData();
+  const fileName = asset.fileName || `profile-avatar-${Date.now()}.jpg`;
+  const extension = fileName.includes('.')
+    ? fileName.split('.').pop()?.toLowerCase() || 'jpg'
+    : 'jpg';
+
+  // @ts-expect-error React Native FormData accepts local file descriptors.
+  formData.append('avatar', {
+    uri: asset.uri,
+    name: fileName,
+    type:
+      asset.mimeType ||
+      `image/${extension === 'jpg' ? 'jpeg' : extension}`,
+  });
+
+  const response = await api.patch<AvatarUploadResult>(
+    '/users/me/avatar',
+    formData
+  );
+  return response.data;
 };
 
 export const toggleFavorite = async (

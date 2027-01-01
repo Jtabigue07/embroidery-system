@@ -13,6 +13,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import axios from 'axios';
 import AdminHeader from '../../../components/AdminHeader';
 import DesignCard from '../../../components/DesignCard';
+import { SkeletonCard } from '../../../components/Skeleton';
 import {
   deleteDesign,
   getAllDesigns,
@@ -131,9 +132,10 @@ export default function AdminDesignsScreen() {
     return (
       <View style={styles.container}>
         <AdminHeader title="Designs" />
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={styles.statusText}>Loading designs...</Text>
+        <View style={styles.skeletonList}>
+          {[0, 1, 2].map((item) => (
+            <SkeletonCard key={item} />
+          ))}
         </View>
       </View>
     );
@@ -307,16 +309,16 @@ const styles = StyleSheet.create({
     fontSize: 36,
     lineHeight: 40,
   },
+  skeletonList: {
+    flex: 1,
+    padding: theme.spacing.md,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
     backgroundColor: theme.colors.surfaceSoft,
-  },
-  statusText: {
-    marginTop: 12,
-    color: theme.colors.steel,
   },
   errorText: {
     color: theme.colors.brandError,

@@ -1,6 +1,8 @@
 const mongoose = require('mongoose');
 const User = require('../models/User');
 const Design = require('../models/Design');
+const cloudinary = require('../config/cloudinary');
+const uploadToCloudinary = require('../utils/uploadToCloudinary');
 
 const createHttpError = (statusCode, message) => {
   const error = new Error(message);
@@ -40,6 +42,17 @@ const validateDesignId = (id) => {
 const isCurrentUser = (req, id) =>
   req.user._id.toString() === id || req.user._id.equals(id);
 
+const cleanupAvatarImage = async (publicId) => {
+  try {
+    const result = await cloudinary.uploader.destroy(publicId);
+    if (!result || !['ok', 'not found'].includes(result.result)) {
+      console.error('Cloudinary did not confirm avatar deletion:', result);
+    }
+  } catch (error) {
+    console.error('Failed to delete previous Cloudinary avatar:', error);
+  }
+};
+
 const toggleFavorite = async (req, res) => {
   try {
     validateDesignId(req.params.designId);
@@ -71,6 +84,65 @@ const toggleFavorite = async (req, res) => {
       favorites: user.favorites.map((favorite) => favorite.toString()),
     });
   } catch (error) {
+    return sendError(res, error);
+  }
+};
+
+const updateMyAvatar = async (req, res) => {
+  let uploadedImage;
+
+  try {
+    if (!req.file) {
+      throw createHttpError(400, 'Avatar image is required');
+    }
+
+    const currentUser = await User.findById(req.user._id).select(
+      'avatarPublicId'
+    );
+    if (!currentUser) {
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    uploadedImage = await uploadToCloudinary(
+      req.file.buffer,
+      'embroidery-avatars'
+    );
+    if (!uploadedImage.secure_url || !uploadedImage.public_id) {
+      throw new Error('Cloudinary upload result is missing avatar identifiers');
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(
+      req.user._id,
+      {
+        avatarUrl: uploadedImage.secure_url,
+        avatarPublicId: uploadedImage.public_id,
+      },
+      { new: true, runValidators: true }
+    ).select('_id email role isActive avatarUrl');
+
+    if (!updatedUser) {
+      await cleanupAvatarImage(uploadedImage.public_id);
+      return res.status(404).json({ message: 'User not found' });
+    }
+
+    if (
+      currentUser.avatarPublicId &&
+      currentUser.avatarPublicId !== uploadedImage.public_id
+    ) {
+      await cleanupAvatarImage(currentUser.avatarPublicId);
+    }
+
+    return res.json({
+      _id: updatedUser._id,
+      email: updatedUser.email,
+      role: updatedUser.role,
+      isActive: updatedUser.isActive,
+      avatarUrl: updatedUser.avatarUrl,
+    });
+  } catch (error) {
+    if (uploadedImage && uploadedImage.public_id) {
+      await cleanupAvatarImage(uploadedImage.public_id);
+    }
     return sendError(res, error);
   }
 };
@@ -245,6 +317,7 @@ const deleteUser = async (req, res) => {
 
 module.exports = {
   toggleFavorite,
+  updateMyAvatar,
   getUsers,
   createUser,
   updateUserStatus,

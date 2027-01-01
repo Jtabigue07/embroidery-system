@@ -9,7 +9,6 @@ import {
 import * as Network from 'expo-network';
 import { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Image,
   Modal,
@@ -32,6 +31,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { toggleFavorite } from '../../../services/userService';
 import StitchRevealOverlay from '../../../components/StitchRevealOverlay';
 import HeartButton from '../../../components/HeartButton';
+import { SkeletonDetail } from '../../../components/Skeleton';
 import { addRecentView } from '../../../utils/recentViews';
 
 const GLASS = {
@@ -220,11 +220,22 @@ export default function DesignDetailScreen() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading && !design) {
     return (
-      <View style={styles.stateContainer}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.stateText}>Loading design...</Text>
+      <View style={styles.loadingScreen}>
+        <LinearGradient
+          colors={theme.gradients.page}
+          style={StyleSheet.absoluteFill}
+        />
+        <ScrollView
+          contentContainerStyle={[
+            styles.loadingContent,
+            { paddingTop: insets.top + 24 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          <SkeletonDetail />
+        </ScrollView>
       </View>
     );
   }
@@ -761,6 +772,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
     backgroundColor: theme.colors.surfaceSoft,
+  },
+  loadingScreen: {
+    flex: 1,
+    backgroundColor: theme.colors.surfaceSoft,
+  },
+  loadingContent: {
+    paddingHorizontal: 18,
+    paddingBottom: 32,
   },
   stateText: {
     marginTop: 10,

@@ -1,7 +1,6 @@
 import { Feather, FontAwesome6, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import {
-  ActivityIndicator,
   Image,
   Pressable,
   ScrollView,
@@ -10,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import AdminHeader from '../../components/AdminHeader';
+import { Skeleton } from '../../components/Skeleton';
 import { useDashboardData } from '../../hooks/useDashboardData';
 import { theme } from '../../constants/theme';
 
@@ -41,9 +41,13 @@ export default function DashboardScreen() {
                 color={theme.colors.primary}
               />
             </View>
-            <Text style={styles.statNumber}>
-              {loading || error ? '—' : totalDesigns}
-            </Text>
+            {loading ? (
+              <Skeleton width={72} height={30} borderRadius={7} />
+            ) : (
+              <Text style={styles.statNumber}>
+                {error ? '—' : totalDesigns}
+              </Text>
+            )}
             <Text style={styles.statLabel}>Total Designs</Text>
           </View>
 
@@ -55,9 +59,13 @@ export default function DashboardScreen() {
                 color={theme.colors.primary}
               />
             </View>
-            <Text style={styles.statNumber}>
-              {loading || error ? '—' : totalUsers}
-            </Text>
+            {loading ? (
+              <Skeleton width={72} height={30} borderRadius={7} />
+            ) : (
+              <Text style={styles.statNumber}>
+                {error ? '—' : totalUsers}
+              </Text>
+            )}
             <Text style={styles.statLabel}>Total Users</Text>
           </View>
         </View>
@@ -76,12 +84,25 @@ export default function DashboardScreen() {
 
         <View style={styles.recentList}>
           {loading ? (
-            <View style={styles.statusContainer}>
-              <ActivityIndicator
-                size="large"
-                color={theme.colors.primary}
-              />
-              <Text style={styles.statusText}>Loading dashboard...</Text>
+            <View style={styles.skeletonRecentList}>
+              {[0, 1, 2].map((item) => (
+                <View key={item} style={styles.skeletonRecentCard}>
+                  <Skeleton
+                    width={60}
+                    height={60}
+                    borderRadius={theme.radius.md}
+                  />
+                  <View style={styles.skeletonRecentInfo}>
+                    <Skeleton width="72%" height={15} borderRadius={6} />
+                    <Skeleton
+                      width="45%"
+                      height={11}
+                      borderRadius={6}
+                      style={styles.skeletonRecentSubtitle}
+                    />
+                  </View>
+                </View>
+              ))}
             </View>
           ) : error ? (
             <View style={styles.statusContainer}>
@@ -216,6 +237,24 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
     gap: theme.spacing.md,
   },
+  skeletonRecentList: {
+    gap: theme.spacing.sm,
+  },
+  skeletonRecentCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+    padding: theme.spacing.md,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.canvas,
+  },
+  skeletonRecentInfo: {
+    flex: 1,
+    gap: 8,
+  },
+  skeletonRecentSubtitle: {
+    marginTop: 0,
+  },
   thumbnailPlaceholder: {
     width: 60,
     height: 60,
@@ -235,11 +274,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingVertical: 28,
-  },
-  statusText: {
-    color: theme.colors.steel,
-    fontFamily: theme.fonts.regular,
-    fontSize: theme.fontSizes.bodySmall,
   },
   errorText: {
     color: theme.colors.brandError,
