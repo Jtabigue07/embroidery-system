@@ -10,10 +10,12 @@ import {
   useState,
 } from 'react';
 import {
+  AvatarFile,
   AuthUser,
   getMe,
   login,
   logout,
+  updateAvatar as uploadAvatar,
 } from '../services/authService';
 import {
   setUnauthorizedHandler,
@@ -27,7 +29,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
   updateFavorites: (favorites: string[]) => void;
-  updateAvatar: (avatarUrl: string) => void;
+  updateAvatar: (file: AvatarFile) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -99,9 +101,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     );
   }, []);
 
-  const updateAvatar = useCallback((avatarUrl: string) => {
+  const updateAvatar = useCallback(async (file: AvatarFile) => {
+    const result = await uploadAvatar(file);
     setUser((currentUser) =>
-      currentUser ? { ...currentUser, avatarUrl } : currentUser
+      currentUser
+        ? { ...currentUser, avatarUrl: result.avatarUrl }
+        : currentUser
     );
   }, []);
 

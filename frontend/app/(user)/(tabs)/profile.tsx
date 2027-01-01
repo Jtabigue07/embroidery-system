@@ -19,7 +19,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../../context/AuthContext';
 import { theme } from '../../../constants/theme';
 import { Skeleton } from '../../../components/Skeleton';
-import { uploadMyAvatar } from '../../../services/userService';
 import {
   clearRecentViews,
   getRecentViews,
@@ -104,12 +103,22 @@ export default function ProfileScreen() {
       }
 
       setPendingAvatarUrl(asset.uri);
-      const updatedUser = await uploadMyAvatar(asset);
-      if (!updatedUser.avatarUrl) {
-        throw new Error('The server did not return the updated profile photo.');
-      }
-
-      updateAvatar(updatedUser.avatarUrl);
+      const uriPath = asset.uri.split(/[?#]/)[0];
+      const extension =
+        (asset.fileName?.includes('.')
+          ? asset.fileName.split('.').pop()?.toLowerCase()
+          : undefined) ||
+        (uriPath.includes('.') ? uriPath.split('.').pop()?.toLowerCase() : undefined) ||
+        'jpg';
+      const fileName =
+        asset.fileName || `profile-avatar-${Date.now()}.${extension}`;
+      await updateAvatar({
+        uri: asset.uri,
+        name: fileName,
+        type:
+          asset.mimeType ||
+          `image/${extension === 'jpg' ? 'jpeg' : extension}`,
+      });
       setPendingAvatarUrl(null);
       Alert.alert('Profile photo updated', 'Your new photo is now on your profile.');
     } catch (error) {
@@ -118,7 +127,7 @@ export default function ProfileScreen() {
         ? error.response?.data?.message
         : undefined;
       Alert.alert(
-        'Unable to update profile photo',
+        'Unable to update avatar',
         message || (error instanceof Error ? error.message : 'Please try again.')
       );
     } finally {
@@ -157,7 +166,13 @@ export default function ProfileScreen() {
           {/* Profile card with avatar */}
           <View style={styles.profileCard}>
             <View style={styles.avatarWrap}>
-              <View style={styles.avatarRing}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Choose profile picture"
+                disabled={isUploadingAvatar}
+                onPress={() => void handleEditAvatar()}
+                style={styles.avatarRing}
+              >
                 {avatarUrl ? (
                   <Image
                     source={{ uri: avatarUrl }}
@@ -166,7 +181,7 @@ export default function ProfileScreen() {
                 ) : (
                   <Text style={styles.avatarInitials}>{initials}</Text>
                 )}
-              </View>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Edit profile photo"
@@ -370,7 +385,7 @@ const styles = StyleSheet.create({
     height: 34,
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: 3,
+    borderWidth: 2,
     borderColor: theme.colors.canvas,
     borderRadius: 17,
     backgroundColor: theme.colors.primary,

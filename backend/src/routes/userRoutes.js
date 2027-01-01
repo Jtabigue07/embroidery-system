@@ -7,6 +7,7 @@ const { upload } = require('../middleware/uploadMiddleware');
 const {
   toggleFavorite,
   updateMyAvatar,
+  uploadAvatar,
   getUsers,
   createUser,
   updateUserStatus,
@@ -25,6 +26,7 @@ router.patch(
   upload.single('avatar'),
   updateMyAvatar
 );
+router.put('/me/avatar', protect, upload.single('avatar'), uploadAvatar);
 
 router.use(protect, adminOnly);
 

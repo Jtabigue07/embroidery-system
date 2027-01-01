@@ -26,7 +26,7 @@ const userSchema = new mongoose.Schema(
     },
     avatarUrl: {
       type: String,
-      default: '',
+      default: null,
     },
     avatarPublicId: {
       type: String,

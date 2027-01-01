@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Image,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -292,7 +293,15 @@ export default function CatalogScreen() {
             pressed && styles.pressed,
           ]}
         >
-          <Feather name="user" size={20} color={theme.colors.primary} />
+          {user?.avatarUrl ? (
+            <Image
+              source={{ uri: user.avatarUrl }}
+              style={styles.profileAvatar}
+              resizeMode="cover"
+            />
+          ) : (
+            <Feather name="user" size={20} color={theme.colors.primary} />
+          )}
         </Pressable>
       </View>
 
@@ -452,7 +461,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: 21,
     backgroundColor: theme.colors.canvas,
+    overflow: 'hidden',
     ...theme.shadows.card,
+  },
+  profileAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
   },
   pressed: { opacity: 0.8 },
 

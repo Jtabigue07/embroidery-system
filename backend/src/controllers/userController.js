@@ -147,6 +147,36 @@ const updateMyAvatar = async (req, res) => {
   }
 };
 
+const uploadAvatar = async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ message: 'No image file.' });
+  }
+
+  try {
+    const uploadedImage = await uploadToCloudinary(req.file.buffer);
+    const avatarUrl = uploadedImage.secure_url || uploadedImage.url;
+
+    if (!avatarUrl) {
+      throw new Error('Cloudinary returned no avatar URL');
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { avatarUrl },
+      { new: true }
+    ).select('-password');
+
+    if (!user) {
+      throw new Error('Authenticated user could not be found');
+    }
+
+    return res.status(200).json({ avatarUrl, user });
+  } catch (error) {
+    console.error('Unable to update avatar:', error);
+    return res.status(500).json({ message: 'Unable to update avatar.' });
+  }
+};
+
 const getUsers = async (req, res) => {
   try {
     const users = await User.find().select('-password').sort({ createdAt: -1 });
@@ -318,6 +348,7 @@ const deleteUser = async (req, res) => {
 module.exports = {
   toggleFavorite,
   updateMyAvatar,
+  uploadAvatar,
   getUsers,
   createUser,
   updateUserStatus,

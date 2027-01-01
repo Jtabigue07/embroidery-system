@@ -8,7 +8,13 @@ export type AuthUser = {
   email: string;
   role: UserRole;
   favorites: string[];
-  avatarUrl?: string;
+  avatarUrl?: string | null;
+};
+
+export type AvatarFile = {
+  uri: string;
+  name: string;
+  type: string;
 };
 
 type LoginResponse = AuthUser & {
@@ -30,6 +36,21 @@ export const login = async (
 
 export const getMe = async (): Promise<AuthUser> => {
   const response = await api.get<AuthUser>('/auth/me');
+  return response.data;
+};
+
+export const updateAvatar = async (
+  file: AvatarFile
+): Promise<{ avatarUrl: string }> => {
+  const formData = new FormData();
+  // @ts-expect-error React Native FormData accepts local file descriptors.
+  formData.append('avatar', file);
+
+  const response = await api.put<{ avatarUrl: string }>(
+    '/users/me/avatar',
+    formData,
+    { headers: { 'Content-Type': 'multipart/form-data' } }
+  );
   return response.data;
 };
 
