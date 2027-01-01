@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DesignCard from '../../../components/DesignCard';
 import FilterModal from '../../../components/FilterModal';
@@ -28,15 +29,15 @@ const SEARCH_HISTORY_KEY = '@embroidery/search-history';
 
 const parseSearchHistory = (storedValue: string | null): string[] => {
   if (!storedValue) return [];
-
   try {
     const parsed: unknown = JSON.parse(storedValue);
     if (!Array.isArray(parsed)) return [];
-
-    return parsed.filter(
-      (query): query is string =>
-        typeof query === 'string' && query.trim().length > 0
-    ).slice(0, 5);
+    return parsed
+      .filter(
+        (query): query is string =>
+          typeof query === 'string' && query.trim().length > 0
+      )
+      .slice(0, 5);
   } catch (error) {
     console.warn('Unable to parse saved search history:', error);
     return [];
@@ -54,12 +55,16 @@ export default function SearchScreen() {
   const [isFilterVisible, setIsFilterVisible] = useState(false);
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const [searchHistoryError, setSearchHistoryError] = useState('');
+  // Animation key: bumped on every tab focus (focusKey) AND on new results (searchKey)
+  const [searchKey, setSearchKey] = useState(0);
+  const [focusKey, setFocusKey] = useState(0);
+  const animKey = searchKey + focusKey;
   const requestId = useRef(0);
 
   useFocusEffect(
     useCallback(() => {
+      setFocusKey((k) => k + 1);
       let isActive = true;
-
       AsyncStorage.getItem(SEARCH_HISTORY_KEY)
         .then((storedValue) => {
           if (isActive) {
@@ -72,7 +77,6 @@ export default function SearchScreen() {
             setSearchHistoryError('Unable to load recent searches.');
           }
         });
-
       return () => {
         isActive = false;
       };
@@ -82,7 +86,6 @@ export default function SearchScreen() {
   const saveSearchQuery = async (searchQuery: string) => {
     const normalizedQuery = searchQuery.trim();
     if (!normalizedQuery) return;
-
     try {
       const storedValue = await AsyncStorage.getItem(SEARCH_HISTORY_KEY);
       const existingQueries = parseSearchHistory(storedValue);
@@ -94,7 +97,6 @@ export default function SearchScreen() {
             normalizedQuery.toLocaleLowerCase()
         ),
       ].slice(0, 5);
-
       await AsyncStorage.setItem(
         SEARCH_HISTORY_KEY,
         JSON.stringify(nextHistory)
@@ -120,10 +122,10 @@ export default function SearchScreen() {
       });
       if (requestId.current === currentRequestId) {
         setDesigns(results);
+        setSearchKey((k) => k + 1);
       }
     } catch (error) {
       if (requestId.current !== currentRequestId) return;
-
       const message = isAxiosError<{ message?: string }>(error)
         ? error.response?.data?.message
         : undefined;
@@ -146,7 +148,6 @@ export default function SearchScreen() {
           await runSearch();
         }
       }, 250);
-
       return () => {
         isActive = false;
         clearTimeout(timeout);
@@ -168,6 +169,28 @@ export default function SearchScreen() {
 
   const openDesign = (design: Design) => {
     router.push(`/(user)/design/${design._id}`);
+  };
+
+  // ---------- Staggered entry animation (replays on tab focus + new results) ----------
+  const renderDesign = ({
+    item,
+    index,
+  }: {
+    item: Design;
+    index: number;
+  }) => {
+    const delay = Math.min(index, 12) * 50;
+    return (
+      <Animated.View
+        key={`${item._id}-${animKey}`}
+        entering={FadeInDown.delay(delay)
+          .duration(220)
+          .springify()
+          .damping(18)}
+      >
+        <DesignCard design={item} onPress={() => openDesign(item)} />
+      </Animated.View>
+    );
   };
 
   return (
@@ -246,7 +269,10 @@ export default function SearchScreen() {
             accessibilityRole="button"
             accessibilityState={{ selected: Boolean(color) }}
             onPress={() => setIsFilterVisible(true)}
-            style={[styles.filterButton, color ? styles.filterButtonActive : null]}
+            style={[
+              styles.filterButton,
+              color ? styles.filterButtonActive : null,
+            ]}
           >
             <Feather name="sliders" size={15} color={theme.colors.primary} />
             <Text style={styles.filterText}>
@@ -257,9 +283,16 @@ export default function SearchScreen() {
             accessibilityRole="button"
             accessibilityState={{ selected: Boolean(sort) }}
             onPress={toggleSort}
-            style={[styles.filterButton, sort ? styles.filterButtonActive : null]}
+            style={[
+              styles.filterButton,
+              sort ? styles.filterButtonActive : null,
+            ]}
           >
-            <Feather name="bar-chart-2" size={15} color={theme.colors.primary} />
+            <Feather
+              name="bar-chart-2"
+              size={15}
+              color={theme.colors.primary}
+            />
             <Text style={styles.filterText}>
               {sort
                 ? `Sort by Stitches ${sort === 'asc' ? '↑' : '↓'}`
@@ -292,15 +325,15 @@ export default function SearchScreen() {
               designs.length === 0 && styles.emptyResults,
             ]}
             data={designs}
+            extraData={animKey}
             keyExtractor={(item) => item._id}
-            renderItem={({ item }) => (
-              <DesignCard design={item} onPress={() => openDesign(item)} />
-            )}
+            renderItem={renderDesign}
             keyboardShouldPersistTaps="handled"
             ListHeaderComponent={
               designs.length > 0 ? (
                 <Text style={styles.resultCount}>
-                  {designs.length} {designs.length === 1 ? 'design' : 'designs'}
+                  {designs.length}{' '}
+                  {designs.length === 1 ? 'design' : 'designs'}
                 </Text>
               ) : undefined
             }
@@ -331,13 +364,8 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: theme.colors.background,
-  },
-  safeArea: {
-    flex: 1,
-  },
+  root: { flex: 1, backgroundColor: theme.colors.background },
+  safeArea: { flex: 1 },
   header: {
     paddingHorizontal: 20,
     paddingTop: 16,
@@ -368,9 +396,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
-  historySection: {
-    marginTop: theme.spacing.sm,
-  },
+  historySection: { marginTop: theme.spacing.sm },
   historyHeading: {
     marginHorizontal: theme.spacing.md,
     marginBottom: theme.spacing.xs,
@@ -391,9 +417,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.primarySoft,
   },
-  historyPillPressed: {
-    opacity: 0.75,
-  },
+  historyPillPressed: { opacity: 0.75 },
   historyPillText: {
     color: theme.colors.primary,
     fontFamily: theme.fonts.medium,
@@ -438,17 +462,13 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.micro,
     fontFamily: theme.fonts.bold,
   },
-  results: {
-    flex: 1,
-  },
+  results: { flex: 1 },
   resultsContent: {
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 112,
   },
-  emptyResults: {
-    flexGrow: 1,
-  },
+  emptyResults: { flexGrow: 1 },
   resultCount: {
     marginBottom: 12,
     color: theme.colors.stone,

@@ -1,8 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { isAxiosError } from 'axios';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   Image,
   Pressable,
@@ -10,23 +9,48 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import type { Design } from '../services/designService';
 import { toggleFavorite } from '../services/userService';
 import { useAuth } from '../context/AuthContext';
 import { getSwatchColor } from '../utils/designColors';
 import { theme } from '../constants/theme';
+import HeartButton from './HeartButton';
 
 type DesignCardProps = {
   design: Design;
   onPress: () => void;
 };
 
-export default function DesignCard({ design, onPress }: DesignCardProps) {
+function DesignCardComponent({ design, onPress }: DesignCardProps) {
   const { user, updateFavorites } = useAuth();
   const [imageFailed, setImageFailed] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
 
   const isFavorite = Boolean(user?.favorites?.includes(design._id));
+
+  // ---- Press scale animation ----
+  const scale = useSharedValue(1);
+  const animatedCardStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePressIn = () => {
+    scale.value = withTiming(0.97, { duration: 100 });
+  };
+
+  const handlePressOut = () => {
+    scale.value = withSpring(1, {
+      damping: 14,
+      stiffness: 220,
+      mass: 0.6,
+    });
+  };
 
   const handleToggleFavorite = async () => {
     if (!user || isUpdating) return;
@@ -50,90 +74,82 @@ export default function DesignCard({ design, onPress }: DesignCardProps) {
 
   return (
     <View style={styles.cardWrap}>
-      {/* Main card body — navigates to detail */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`View ${design.title}`}
-        onPress={onPress}
-        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-      >
-        {design.imageUrl && !imageFailed ? (
-          <Image
-            source={{ uri: design.imageUrl }}
-            style={styles.image}
-            resizeMode="cover"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <View style={[styles.image, styles.imagePlaceholder]}>
-            <Feather name="image" size={24} color={theme.colors.primary} />
+      {/* Card body */}
+      <Animated.View style={animatedCardStyle}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`View ${design.title}`}
+          onPress={onPress}
+          onPressIn={handlePressIn}
+          onPressOut={handlePressOut}
+          android_ripple={{ color: 'rgba(233,30,99,0.12)' }}
+          style={({ pressed }) => [
+            styles.card,
+            pressed && styles.cardPressed,
+          ]}
+        >
+          {design.imageUrl && !imageFailed ? (
+            <Image
+              source={{ uri: design.imageUrl }}
+              style={styles.image}
+              resizeMode="cover"
+              onError={() => setImageFailed(true)}
+            />
+          ) : (
+            <View style={[styles.image, styles.imagePlaceholder]}>
+              <Feather name="image" size={24} color={theme.colors.primary} />
+            </View>
+          )}
+
+          <View style={styles.details}>
+            <Text style={styles.title} numberOfLines={1}>
+              {design.title}
+            </Text>
+            <Text style={styles.meta}>
+              {design.stitchCount.toLocaleString()} stitches
+            </Text>
+            <Text style={styles.meta}>
+              {design.width} × {design.height} mm
+            </Text>
+
+            <View style={styles.swatches}>
+              {design.colorGuide.slice(0, 5).map((color, index) => (
+                <View
+                  key={`${color.code}-${index}`}
+                  style={[
+                    styles.swatch,
+                    { backgroundColor: getSwatchColor(color) },
+                    color.hexCode?.toUpperCase() === '#FFFFFF' &&
+                      styles.whiteSwatch,
+                  ]}
+                />
+              ))}
+              {design.colorGuide.length > 5 ? (
+                <Text style={styles.moreColors}>
+                  +{design.colorGuide.length - 5}
+                </Text>
+              ) : null}
+            </View>
           </View>
-        )}
+        </Pressable>
+      </Animated.View>
 
-        <View style={styles.details}>
-          <Text style={styles.title} numberOfLines={1}>
-            {design.title}
-          </Text>
-          <Text style={styles.meta}>
-            {design.stitchCount.toLocaleString()} stitches
-          </Text>
-          <Text style={styles.meta}>
-            {design.width} × {design.height} mm
-          </Text>
-
-          <View style={styles.swatches}>
-            {design.colorGuide.slice(0, 5).map((color, index) => (
-              <View
-                key={`${color.code}-${index}`}
-                style={[
-                  styles.swatch,
-                  { backgroundColor: getSwatchColor(color) },
-                  color.hexCode?.toUpperCase() === '#FFFFFF' &&
-                    styles.whiteSwatch,
-                ]}
-              />
-            ))}
-            {design.colorGuide.length > 5 ? (
-              <Text style={styles.moreColors}>
-                +{design.colorGuide.length - 5}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      </Pressable>
-
-      {/* Heart — sibling of card Pressable, absolutely positioned, zIndex above */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={
-          isFavorite ? 'Remove from favorites' : 'Add to favorites'
-        }
-        accessibilityState={{ selected: isFavorite }}
-        disabled={isUpdating}
-        onPress={(event) => {
-          event.stopPropagation?.();
-          void handleToggleFavorite();
-        }}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-        style={({ pressed }) => [
-          styles.heart,
-          pressed && styles.heartPressed,
-        ]}
-      >
-        {isUpdating ? (
-          <ActivityIndicator size="small" color={theme.colors.primary} />
-        ) : (
-          <Feather
-            name="heart"
-            size={16}
-            color={theme.colors.primary}
-            style={!isFavorite && styles.heartOutline}
-          />
-        )}
-      </Pressable>
+      {/* Heart — sibling of card, uses HeartButton */}
+      <View style={styles.heartWrap} pointerEvents="box-none">
+        <HeartButton
+          isFavorite={isFavorite}
+          loading={isUpdating}
+          onPress={handleToggleFavorite}
+          size={16}
+          style={styles.heartButton}
+        />
+      </View>
     </View>
   );
 }
+
+const DesignCard = memo(DesignCardComponent);
+export default DesignCard;
 
 const styles = StyleSheet.create({
   cardWrap: {
@@ -146,10 +162,11 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: theme.radius.xl,
     backgroundColor: theme.colors.canvas,
+    overflow: 'hidden',
     ...theme.shadows.card,
   },
-  pressed: {
-    opacity: 0.85,
+  cardPressed: {
+    opacity: 0.92,
   },
   image: {
     width: 84,
@@ -164,7 +181,7 @@ const styles = StyleSheet.create({
   details: {
     flex: 1,
     marginLeft: 12,
-    paddingRight: 36, // room for heart
+    paddingRight: 36,
   },
   title: {
     color: theme.colors.ink,
@@ -200,23 +217,15 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.medium,
     fontSize: theme.fontSizes.microUppercase,
   },
-  heart: {
+  heartWrap: {
     position: 'absolute',
     top: 10,
     right: 10,
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 17,
-    backgroundColor: theme.colors.primarySoft,
     zIndex: 10,
     elevation: 6,
   },
-  heartPressed: {
-    opacity: 0.7,
-  },
-  heartOutline: {
-    opacity: 0.6,
+  heartButton: {
+    width: 34,
+    height: 34,
   },
 });

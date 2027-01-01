@@ -38,3 +38,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local helper files
+project_tree.txt
+tree.ps1

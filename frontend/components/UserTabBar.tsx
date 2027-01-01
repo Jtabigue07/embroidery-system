@@ -1,7 +1,17 @@
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { theme } from '../constants/theme';
 
@@ -19,8 +29,7 @@ const tabIcons: Record<string, keyof typeof Feather.glyphMap> = {
   profile: 'user',
 };
 
-// Center FAB icon — embroidery needle (MaterialCommunityIcons).
-// If your @expo/vector-icons build exposes "thread", change this string.
+// Valid MaterialCommunityIcons glyph for the DST center FAB.
 const DST_ICON_NAME: keyof typeof MaterialCommunityIcons.glyphMap = 'needle';
 
 export default function UserTabBar({
@@ -29,6 +38,36 @@ export default function UserTabBar({
 }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+
+  // ---- Breathing animation (center FAB only) ----
+  const reducedMotion = useReducedMotion();
+  const pulseScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(pulseScale);
+      pulseScale.value = 1;
+      return;
+    }
+
+    pulseScale.value = withRepeat(
+      withTiming(1.05, {
+        duration: 1200,
+        easing: Easing.inOut(Easing.ease),
+      }),
+      -1,
+      true
+    );
+
+    return () => {
+      cancelAnimation(pulseScale);
+    };
+  }, [pulseScale, reducedMotion]);
+
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulseScale.value }],
+  }));
+  // ------------------------------------------------
 
   const routes = state.routes;
   const left = routes.slice(0, 2);
@@ -67,20 +106,25 @@ export default function UserTabBar({
       <View style={styles.bar}>
         {left.map((route, i) => renderTab(route, i))}
 
-        {/* Center FAB — opens DST Stitch Viewer */}
+        {/* Center FAB — opens DST Stitch Viewer with subtle pulse */}
         <View style={styles.fabSlot}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Open DST stitch viewer"
-            onPress={() => router.push('/(user)/dst-test')}
-            style={({ pressed }) => [styles.fab, pressed && styles.fabPressed]}
-          >
-            <MaterialCommunityIcons
-              name={DST_ICON_NAME}
-              size={28}
-              color={theme.colors.onPrimary}
-            />
-          </Pressable>
+          <Animated.View style={[styles.fabAnimatedWrapper, pulseStyle]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Open DST stitch viewer"
+              onPress={() => router.push('/(user)/dst-test')}
+              style={({ pressed }) => [
+                styles.fab,
+                pressed && styles.fabPressed,
+              ]}
+            >
+              <MaterialCommunityIcons
+                name={DST_ICON_NAME}
+                size={28}
+                color={theme.colors.onPrimary}
+              />
+            </Pressable>
+          </Animated.View>
         </View>
 
         {right.map((route, i) => renderTab(route, i + 2))}
@@ -124,6 +168,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  fabAnimatedWrapper: {
+    marginTop: -28,
+  },
   fab: {
     width: 56,
     height: 56,
@@ -131,7 +178,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: theme.colors.primary,
-    marginTop: -28,
     borderWidth: 4,
     borderColor: theme.colors.canvas,
     ...theme.shadows.fab,

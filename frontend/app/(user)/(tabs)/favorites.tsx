@@ -9,6 +9,10 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated, {
+  FadeInDown,
+  Layout,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import DesignCard from '../../../components/DesignCard';
 import { useAuth } from '../../../context/AuthContext';
@@ -21,7 +25,10 @@ export default function FavoritesScreen() {
   const [favorites, setFavorites] = useState<Design[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
+  // Combined animation key: focusKey (tab taps) + listKey (data reloads)
+  const [listKey, setListKey] = useState(0);
+  const [focusKey, setFocusKey] = useState(0);
+  const animKey = listKey + focusKey;
   const favoritesKey = (user?.favorites || []).join(',');
 
   const loadFavorites = useCallback(async () => {
@@ -38,10 +45,9 @@ export default function FavoritesScreen() {
       const all = await getAllDesigns();
       const idSet = new Set(ids);
       setFavorites(all.filter((d) => idSet.has(d._id)));
+      setListKey((k) => k + 1);
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : 'Unable to load favorites.'
-      );
+      setError(e instanceof Error ? e.message : 'Unable to load favorites.');
     } finally {
       setLoading(false);
     }
@@ -49,9 +55,35 @@ export default function FavoritesScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      setFocusKey((k) => k + 1);
       void loadFavorites();
     }, [loadFavorites])
   );
+
+  const renderFavorite = ({
+    item,
+    index,
+  }: {
+    item: Design;
+    index: number;
+  }) => {
+    const delay = Math.min(index, 12) * 50;
+    return (
+      <Animated.View
+        key={`${item._id}-${animKey}`}
+        entering={FadeInDown.delay(delay)
+          .duration(220)
+          .springify()
+          .damping(18)}
+        layout={Layout.springify().damping(18)}
+      >
+        <DesignCard
+          design={item}
+          onPress={() => router.push(`/(user)/design/${item._id}`)}
+        />
+      </Animated.View>
+    );
+  };
 
   return (
     <View style={styles.root}>
@@ -76,21 +108,13 @@ export default function FavoritesScreen() {
         ) : (
           <FlatList
             data={favorites}
+            extraData={animKey}
             keyExtractor={(item) => item._id}
             contentContainerStyle={styles.listContent}
-            renderItem={({ item }) => (
-              <DesignCard
-                design={item}
-                onPress={() => router.push(`/(user)/design/${item._id}`)}
-              />
-            )}
+            renderItem={renderFavorite}
             ListEmptyComponent={
               <View style={styles.state}>
-                <Feather
-                  name="heart"
-                  size={36}
-                  color={theme.colors.primary}
-                />
+                <Feather name="heart" size={36} color={theme.colors.primary} />
                 <Text style={styles.emptyTitle}>No favorites yet</Text>
                 <Text style={styles.emptyMsg}>
                   Tap the heart on any design to save it here.

@@ -1,3 +1,4 @@
+import { Feather } from '@expo/vector-icons';
 import { isAxiosError } from 'axios';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -7,6 +8,7 @@ import {
   Alert,
   FlatList,
   Image,
+  ImageBackground,
   Pressable,
   StyleSheet,
   Text,
@@ -19,6 +21,22 @@ import {
   getGuestDesigns,
   type GuestDesign,
 } from '../services/designService';
+
+const AUTH = {
+  buttonGradient: ['#F5A3B8', '#B79CE8'] as const,
+  card: 'rgba(255, 255, 255, 0.85)',
+  cardBorder: 'rgba(255, 255, 255, 0.65)',
+  heading: '#1A1A1A',
+  subtitle: '#777777',
+  fallbackBg: '#F3EADF',
+};
+
+let BG_IMAGE: number | undefined;
+try {
+  BG_IMAGE = require('../assets/embroidery-bg.webp');
+} catch {
+  BG_IMAGE = undefined;
+}
 
 const getErrorMessage = (error: unknown) =>
   isAxiosError<{ message?: string }>(error)
@@ -63,7 +81,6 @@ export default function GuestCatalogScreen() {
   useFocusEffect(
     useCallback(() => {
       void loadDesigns();
-
       return () => {
         requestId.current += 1;
       };
@@ -99,10 +116,27 @@ export default function GuestCatalogScreen() {
 
   return (
     <View style={styles.root}>
-      <LinearGradient
-        colors={[theme.colors.surfaceSoft, theme.colors.canvas]}
-        style={StyleSheet.absoluteFill}
-      />
+      {BG_IMAGE ? (
+        <ImageBackground
+          source={BG_IMAGE}
+          resizeMode="cover"
+          style={StyleSheet.absoluteFill}
+        >
+          <View style={styles.bgVeil} />
+        </ImageBackground>
+      ) : (
+        <>
+          <LinearGradient
+            colors={['#F7EFE5', '#F3E6DD', '#F2E3EA']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+          <View pointerEvents="none" style={styles.fallbackBlobTop} />
+          <View pointerEvents="none" style={styles.fallbackBlobBottom} />
+        </>
+      )}
+
       <SafeAreaView edges={['top', 'bottom']} style={styles.safeArea}>
         {isLoading ? (
           <View style={styles.stateContainer}>
@@ -146,13 +180,21 @@ export default function GuestCatalogScreen() {
           </Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel="Login"
             onPress={() => router.push('/login')}
             style={({ pressed }) => [
-              styles.loginButton,
+              styles.loginButtonWrap,
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.loginButtonText}>Login</Text>
+            <LinearGradient
+              colors={AUTH.buttonGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.loginButton}
+            >
+              <Text style={styles.loginButtonText}>Login</Text>
+            </LinearGradient>
           </Pressable>
         </View>
       </SafeAreaView>
@@ -163,15 +205,44 @@ export default function GuestCatalogScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: AUTH.fallbackBg,
   },
+
+  /* ---- Background fallback (only shown when BG_IMAGE is undefined) ---- */
+  bgVeil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(255, 250, 245, 0.35)',
+  },
+  fallbackBlobTop: {
+    position: 'absolute',
+    top: -90,
+    right: -70,
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(245, 163, 184, 0.30)',
+  },
+  fallbackBlobBottom: {
+    position: 'absolute',
+    bottom: -110,
+    left: -80,
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    backgroundColor: 'rgba(183, 156, 232, 0.25)',
+  },
+
   safeArea: {
     flex: 1,
   },
   gridContent: {
     paddingHorizontal: theme.spacing.md,
     paddingTop: theme.spacing.md,
-    paddingBottom: 120,
+    paddingBottom: 140,
   },
   emptyGrid: {
     flexGrow: 1,
@@ -183,20 +254,21 @@ const styles = StyleSheet.create({
   imageItem: {
     marginBottom: theme.spacing.xs,
     borderWidth: 1,
-    borderColor: theme.colors.primarySoft,
-    borderRadius: theme.radius.lg,
+    borderColor: 'rgba(255,255,255,0.9)',
+    borderRadius: theme.radius.xl,
     backgroundColor: theme.colors.canvas,
-    shadowColor: theme.colors.ink,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-    elevation: 2,
+    shadowColor: '#5B4B73',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.14,
+    shadowRadius: 16,
+    elevation: 5,
+    overflow: 'hidden',
   },
   imageContainer: {
     flex: 1,
     aspectRatio: 1,
     margin: 4,
-    borderRadius: 12,
+    borderRadius: 14,
     overflow: 'hidden',
     backgroundColor: '#F0F0F0',
   },
@@ -231,6 +303,8 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.semiBold,
     fontSize: theme.fontSizes.bodySmall,
   },
+
+  /* ---- Glass banner (matches Landing card) ---- */
   banner: {
     position: 'absolute',
     right: theme.spacing.md,
@@ -240,31 +314,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing.sm,
     padding: theme.spacing.md,
-    borderRadius: theme.radius.xl,
-    backgroundColor: theme.colors.canvas,
+    borderRadius: 24,
+    backgroundColor: AUTH.card,
     borderWidth: 1,
-    borderColor: theme.colors.primarySoft,
-    shadowColor: theme.colors.ink,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    elevation: 5,
+    borderColor: AUTH.cardBorder,
+    shadowColor: '#5B4B73',
+    shadowOffset: { width: 0, height: 14 },
+    shadowOpacity: 0.16,
+    shadowRadius: 28,
+    elevation: 10,
   },
   bannerText: {
     flex: 1,
-    color: theme.colors.ink,
+    color: AUTH.heading,
     fontFamily: theme.fonts.medium,
     fontSize: theme.fontSizes.caption,
   },
-  loginButton: {
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
+  loginButtonWrap: {
     borderRadius: theme.radius.full,
-    backgroundColor: theme.colors.primary,
+    overflow: 'hidden',
+    shadowColor: '#C98FB5',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 14,
+    elevation: 6,
+  },
+  loginButton: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.full,
   },
   loginButtonText: {
-    color: theme.colors.onPrimary,
-    fontFamily: theme.fonts.semiBold,
+    color: '#FFFFFF',
+    fontFamily: theme.fonts.bold,
     fontSize: theme.fontSizes.bodySmall,
   },
 });

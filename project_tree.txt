@@ -1,0 +1,127 @@
+﻿embroiderysystem/
+├── .vscode/
+│   └── mcp.json
+├── app/
+│   └── index.tsx
+├── backend/
+│   ├── src/
+│   │   ├── config/
+│   │   │   ├── cloudinary.js
+│   │   │   └── db.js
+│   │   ├── controllers/
+│   │   │   ├── authController.js
+│   │   │   ├── designController.js
+│   │   │   └── userController.js
+│   │   ├── middleware/
+│   │   │   ├── authMiddleware.js
+│   │   │   └── uploadMiddleware.js
+│   │   ├── models/
+│   │   │   ├── Design.js
+│   │   │   └── User.js
+│   │   ├── routes/
+│   │   │   ├── authRoutes.js
+│   │   │   ├── debugRoutes.js
+│   │   │   ├── designRoutes.js
+│   │   │   └── userRoutes.js
+│   │   ├── utils/
+│   │   │   ├── generateToken.js
+│   │   │   ├── seedAdmin.js
+│   │   │   └── uploadToCloudinary.js
+│   │   └── index.js
+│   ├── .env
+│   ├── .gitignore
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── test-dst-upload.js
+│   └── test-vercel-backend.js
+├── dst-parser/
+│   ├── .gitignore
+│   ├── .vercelignore
+│   ├── app.py
+│   ├── debug.py
+│   ├── R0073 SS.DST
+│   ├── requirements.txt
+│   └── vercel.json
+├── frontend/
+│   ├── .expo/
+│   │   ├── cache/
+│   │   │   └── eslint/
+│   │   │       └── .cache_1hd0x3
+│   │   ├── devices.json
+│   │   └── README.md
+│   ├── app/
+│   │   ├── (admin)/
+│   │   │   ├── designs/
+│   │   │   │   ├── [id]/
+│   │   │   │   │   └── edit.tsx
+│   │   │   │   ├── create.tsx
+│   │   │   │   └── index.tsx
+│   │   │   ├── users/
+│   │   │   │   ├── create.tsx
+│   │   │   │   └── index.tsx
+│   │   │   ├── _layout.tsx
+│   │   │   ├── dashboard.tsx
+│   │   │   ├── index.tsx
+│   │   │   └── settings.tsx
+│   │   ├── (user)/
+│   │   │   ├── (tabs)/
+│   │   │   │   ├── _layout.tsx
+│   │   │   │   ├── catalog.tsx
+│   │   │   │   ├── profile.tsx
+│   │   │   │   └── search.tsx
+│   │   │   ├── design/
+│   │   │   │   └── [id].tsx
+│   │   │   ├── _layout.tsx
+│   │   │   └── dst-test.tsx
+│   │   ├── _layout.tsx
+│   │   ├── guest-catalog.tsx
+│   │   ├── index.tsx
+│   │   └── login.tsx
+│   ├── assets/
+│   │   ├── android-icon-background.png
+│   │   ├── android-icon-foreground.png
+│   │   ├── android-icon-monochrome.png
+│   │   ├── favicon.png
+│   │   ├── icon.png
+│   │   └── splash-icon.png
+│   ├── components/
+│   │   ├── AdminDrawer.tsx
+│   │   ├── AdminHeader.tsx
+│   │   ├── ChangeRoleModal.tsx
+│   │   ├── ColorPickerModal.tsx
+│   │   ├── DesignCard.tsx
+│   │   ├── DesignForm.tsx
+│   │   ├── FilterModal.tsx
+│   │   ├── ResetPasswordModal.tsx
+│   │   ├── RulerOverlay.tsx
+│   │   ├── StitchRenderer.tsx
+│   │   └── UserTabBar.tsx
+│   ├── constants/
+│   │   └── theme.ts
+│   ├── context/
+│   │   ├── AuthContext.tsx
+│   │   └── ThemeContext.tsx
+│   ├── hooks/
+│   │   └── useDashboardData.ts
+│   ├── services/
+│   │   ├── api.ts
+│   │   ├── authService.ts
+│   │   ├── designService.ts
+│   │   └── userService.ts
+│   ├── utils/
+│   │   └── designColors.ts
+│   ├── .env
+│   ├── .gitignore
+│   ├── .npmrc
+│   ├── AGENTS.md
+│   ├── app.json
+│   ├── babel.config.js
+│   ├── eas.json
+│   ├── eslint.config.js
+│   ├── LICENSE
+│   ├── package.json
+│   ├── package-lock.json
+│   └── tsconfig.json
+├── README.md
+├── tree.ps1
+└── tsconfig.json

@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { theme } from '../constants/theme';
 
@@ -21,6 +22,9 @@ const AUTH = {
   guestText: '#555555',
   fallbackBg: '#F3EADF',
 };
+
+// ---- Module-level flag: animate only the FIRST time Landing mounts per session ----
+let hasAnimatedLogo = false;
 
 let BG_IMAGE: number | undefined;
 try {
@@ -38,6 +42,13 @@ try {
 
 export default function LandingScreen() {
   const router = useRouter();
+
+  // Read + immediately set the flag. First render: true → animate.
+  // Every subsequent mount (back from login, auth refresh, etc.): false → no animation.
+  const shouldAnimate = !hasAnimatedLogo;
+  if (shouldAnimate) {
+    hasAnimatedLogo = true;
+  }
 
   return (
     <View style={styles.root}>
@@ -65,8 +76,15 @@ export default function LandingScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
         <View style={styles.mainContent}>
           <View style={styles.card}>
-            {/* Logo */}
-            <View style={styles.logoWrap}>
+            {/* Logo — animates on first launch only */}
+            <Animated.View
+              entering={
+                shouldAnimate
+                  ? FadeInDown.duration(420).springify().damping(18)
+                  : undefined
+              }
+              style={styles.logoWrap}
+            >
               {LOGO_IMAGE ? (
                 <Image
                   source={LOGO_IMAGE}
@@ -78,7 +96,7 @@ export default function LandingScreen() {
                   <Text style={styles.logoFallbackText}>RJC</Text>
                 </View>
               )}
-            </View>
+            </Animated.View>
 
             {/* System name */}
             <Text style={styles.brandTitle}>RJC Embroidery Services</Text>
@@ -105,19 +123,6 @@ export default function LandingScreen() {
                 <Text style={styles.primaryButtonText}>Login</Text>
               </LinearGradient>
             </Pressable>
-
-            {/* Registration is not enabled in the backend yet.
-                When you add /register + signUp in AuthContext, uncomment:
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Create account"
-              onPress={() => router.push('/register')}
-              style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.secondaryButtonText}>Create Account</Text>
-            </Pressable>
-            */}
           </View>
         </View>
 
@@ -267,24 +272,6 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontFamily: theme.fonts.bold,
     fontSize: theme.fontSizes.body,
-  },
-
-  // Kept for the (currently commented) Create Account button
-  secondaryButton: {
-    width: '100%',
-    height: 52,
-    marginTop: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radius.full,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
-    backgroundColor: 'rgba(255,255,255,0.45)',
-  },
-  secondaryButtonText: {
-    color: AUTH.heading,
-    fontFamily: theme.fonts.semiBold,
-    fontSize: theme.fontSizes.bodySmall,
   },
 
   pressed: { opacity: 0.8 },
