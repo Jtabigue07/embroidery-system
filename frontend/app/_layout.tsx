@@ -9,12 +9,21 @@ import {
   useFonts,
 } from '@expo-google-fonts/inter';
 import { GeistMono_400Regular } from '@expo-google-fonts/geist-mono';
-import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef } from 'react';
+import {
+  ActivityIndicator,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type GestureResponderEvent,
+} from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import ParticleRaysBackground, {
+  type ParticleRaysBackgroundHandle,
+} from '../components/ParticleRaysBackground';
 
 function RootNavigator() {
   const { user, isLoading } = useAuth();
@@ -59,7 +68,7 @@ function RootNavigator() {
 
   if (isLoading || !fontsLoaded) {
     return (
-      <View style={[styles.loading, { backgroundColor: colors.background }]}>
+      <View style={styles.loading}>
         <ActivityIndicator size="large" color={colors.accent} />
       </View>
     );
@@ -68,7 +77,12 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack screenOptions={{ headerShown: false }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      >
         <Stack.Screen name="index" />
         <Stack.Screen name="login" />
         <Stack.Screen name="guest-catalog" />
@@ -80,13 +94,31 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const particleRaysRef = useRef<ParticleRaysBackgroundHandle>(null);
+  const { width, height } = useWindowDimensions();
+  const handleTouchStart = useCallback(
+    (event: GestureResponderEvent) => {
+      if (width <= 0 || height <= 0) return;
+      particleRaysRef.current?.interactAt(
+        event.nativeEvent.pageX / width,
+        event.nativeEvent.pageY / height
+      );
+    },
+    [height, width]
+  );
+
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
-      <ThemeProvider>
-        <AuthProvider>
-          <RootNavigator />
-        </AuthProvider>
-      </ThemeProvider>
+      <View style={styles.appRoot} onTouchStart={handleTouchStart}>
+        <ParticleRaysBackground ref={particleRaysRef} />
+        <View style={styles.navigatorHost}>
+          <ThemeProvider>
+            <AuthProvider>
+              <RootNavigator />
+            </AuthProvider>
+          </ThemeProvider>
+        </View>
+      </View>
     </GestureHandlerRootView>
   );
 }
@@ -95,9 +127,19 @@ const styles = StyleSheet.create({
   gestureRoot: {
     flex: 1,
   },
+  appRoot: {
+    flex: 1,
+    backgroundColor: 'transparent',
+  },
+  navigatorHost: {
+    flex: 1,
+    zIndex: 2,
+    backgroundColor: 'transparent',
+  },
   loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: 'transparent',
   },
 });

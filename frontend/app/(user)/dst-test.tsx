@@ -785,7 +785,8 @@ export default function DstTestScreen() {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
+    zIndex: 2,
   },
   content: {
     flexGrow: 1,

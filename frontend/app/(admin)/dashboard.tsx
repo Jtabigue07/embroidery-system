@@ -1,28 +1,51 @@
 import { Feather, FontAwesome6, MaterialCommunityIcons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Image,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import AdminGlassCard from '../../components/AdminGlassCard';
 import AdminHeader from '../../components/AdminHeader';
+import AdminPressable from '../../components/AdminPressable';
 import { Skeleton } from '../../components/Skeleton';
 import { useDashboardData } from '../../hooks/useDashboardData';
+import { filterDesigns, filterUsers } from '../../utils/adminSearch';
 import { theme } from '../../constants/theme';
 
 export default function DashboardScreen() {
   const router = useRouter();
+  const [focusCycle, setFocusCycle] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
   const {
     totalDesigns,
     totalUsers,
+    designs,
+    users,
     recentDesigns,
     loading,
     error,
     refetch,
   } = useDashboardData();
+  const matchingDesigns = useMemo(
+    () => filterDesigns(designs, searchQuery),
+    [designs, searchQuery]
+  );
+  const matchingUsers = useMemo(
+    () => filterUsers(users, searchQuery),
+    [users, searchQuery]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      setFocusCycle((cycle) => cycle + 1);
+    }, [])
+  );
 
   return (
     <View style={styles.root}>
@@ -31,9 +54,158 @@ export default function DashboardScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <AdminGlassCard
+          style={styles.dashboardSearchShell}
+          contentStyle={styles.dashboardSearchContent}
+        >
+          <Feather name="search" size={18} color={theme.colors.stone} />
+          <TextInput
+            accessibilityLabel="Search all designs and users"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search designs and users..."
+            placeholderTextColor={theme.colors.muted}
+            returnKeyType="search"
+            style={styles.dashboardSearchInput}
+          />
+          {searchQuery ? (
+            <AdminPressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear dashboard search"
+              onPress={() => setSearchQuery('')}
+              hitSlop={8}
+              style={styles.clearSearchButton}
+            >
+              <Feather name="x" size={17} color={theme.colors.stone} />
+            </AdminPressable>
+          ) : null}
+        </AdminGlassCard>
+
+        {searchQuery.trim() ? (
+          <AdminGlassCard
+            style={styles.searchResultsShell}
+            contentStyle={styles.searchResultsContent}
+          >
+            <Text style={styles.searchResultsTitle}>Search results</Text>
+            {loading ? (
+              <View style={styles.searchLoading}>
+                <Skeleton width="68%" height={15} borderRadius={6} />
+                <Skeleton width="84%" height={15} borderRadius={6} />
+                <Skeleton width="58%" height={15} borderRadius={6} />
+              </View>
+            ) : (
+              <>
+                {error ? (
+                  <Text style={styles.noSearchResults}>
+                    Search is unavailable: {error}
+                  </Text>
+                ) : null}
+                {!error && matchingDesigns.length > 0 ? (
+                  <View style={styles.searchGroup}>
+                    <Text style={styles.searchGroupTitle}>
+                      Designs · {matchingDesigns.length}
+                    </Text>
+                    {matchingDesigns.slice(0, 5).map((design, index) => (
+                      <Animated.View
+                        key={`design-${design._id}-${searchQuery}-${focusCycle}`}
+                        entering={FadeInDown.delay(Math.min(index, 10) * 50).duration(230)}
+                      >
+                        <AdminPressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Edit design ${design.title}`}
+                          style={styles.searchResultRow}
+                          onPress={() =>
+                            router.push(
+                              `/(admin)/designs/${encodeURIComponent(design._id)}/edit`
+                            )
+                          }
+                        >
+                          <View style={styles.searchResultIcon}>
+                            <FontAwesome6
+                              name="yarn"
+                              size={15}
+                              color={theme.colors.primary}
+                            />
+                          </View>
+                          <View style={styles.searchResultText}>
+                            <Text style={styles.searchResultName} numberOfLines={1}>
+                              {design.title}
+                            </Text>
+                            <Text style={styles.searchResultMeta} numberOfLines={1}>
+                              {design.stitchCount.toLocaleString()} stitches · {design.width} × {design.height} mm
+                            </Text>
+                          </View>
+                          <Feather
+                            name="chevron-right"
+                            size={18}
+                            color={theme.colors.stone}
+                          />
+                        </AdminPressable>
+                      </Animated.View>
+                    ))}
+                  </View>
+                ) : null}
+
+                {!error && matchingUsers.length > 0 ? (
+                  <View style={styles.searchGroup}>
+                    <Text style={styles.searchGroupTitle}>
+                      Users · {matchingUsers.length}
+                    </Text>
+                    {matchingUsers.slice(0, 5).map((managedUser, index) => (
+                      <Animated.View
+                        key={`user-${managedUser._id}-${searchQuery}-${focusCycle}`}
+                        entering={FadeInDown.delay(Math.min(index, 10) * 50).duration(230)}
+                      >
+                        <AdminPressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Open user management for ${managedUser.email}`}
+                          style={styles.searchResultRow}
+                          onPress={() => router.push('/(admin)/users')}
+                        >
+                          <View style={styles.searchResultIcon}>
+                            <Feather
+                              name="user"
+                              size={16}
+                              color={theme.colors.primary}
+                            />
+                          </View>
+                          <View style={styles.searchResultText}>
+                            <Text style={styles.searchResultName} numberOfLines={1}>
+                              {managedUser.email}
+                            </Text>
+                            <Text style={styles.searchResultMeta}>
+                              {managedUser.role} · {managedUser.isActive ? 'Active' : 'Inactive'}
+                            </Text>
+                          </View>
+                          <Feather
+                            name="chevron-right"
+                            size={18}
+                            color={theme.colors.stone}
+                          />
+                        </AdminPressable>
+                      </Animated.View>
+                    ))}
+                  </View>
+                ) : null}
+
+                {!error &&
+                matchingDesigns.length === 0 &&
+                matchingUsers.length === 0 ? (
+                  <Text style={styles.noSearchResults}>
+                    No matching designs or users.
+                  </Text>
+                ) : null}
+              </>
+            )}
+          </AdminGlassCard>
+        ) : null}
+
         {/* Stats Row */}
         <View style={styles.statsRow}>
-          <View style={styles.statCard}>
+          <AdminGlassCard
+            style={styles.statCard}
+            contentStyle={styles.statCardContent}
+          >
             <View style={styles.statIconBox}>
               <FontAwesome6
                 name="yarn"
@@ -49,9 +221,12 @@ export default function DashboardScreen() {
               </Text>
             )}
             <Text style={styles.statLabel}>Total Designs</Text>
-          </View>
+          </AdminGlassCard>
 
-          <View style={styles.statCard}>
+          <AdminGlassCard
+            style={styles.statCard}
+            contentStyle={styles.statCardContent}
+          >
             <View style={styles.statIconBox}>
               <Feather
                 name="user"
@@ -67,22 +242,25 @@ export default function DashboardScreen() {
               </Text>
             )}
             <Text style={styles.statLabel}>Total Users</Text>
-          </View>
+          </AdminGlassCard>
         </View>
 
         {/* Recently Added Designs Section */}
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Recently Added Designs</Text>
-          <Pressable
+          <AdminPressable
             accessibilityRole="button"
             onPress={() => router.push('/(admin)/designs')}
-            hitSlop={8}
+            style={styles.viewAllButton}
           >
             <Text style={styles.viewAllText}>View all</Text>
-          </Pressable>
+          </AdminPressable>
         </View>
 
-        <View style={styles.recentList}>
+        <AdminGlassCard
+          style={styles.recentListShell}
+          contentStyle={styles.recentList}
+        >
           {loading ? (
             <View style={styles.skeletonRecentList}>
               {[0, 1, 2].map((item) => (
@@ -107,54 +285,56 @@ export default function DashboardScreen() {
           ) : error ? (
             <View style={styles.statusContainer}>
               <Text style={styles.errorText}>{error}</Text>
-              <Pressable
+              <AdminPressable
                 accessibilityRole="button"
                 onPress={() => void refetch()}
+                style={styles.retryButton}
               >
                 <Text style={styles.retryText}>Try again</Text>
-              </Pressable>
+              </AdminPressable>
             </View>
           ) : recentDesigns.length === 0 ? (
             <Text style={styles.emptyText}>No designs added yet.</Text>
           ) : (
-            recentDesigns.map((design) => (
-              <Pressable
-                key={design._id}
-                accessibilityRole="button"
-                style={({ pressed }) => [
-                  styles.recentCard,
-                  pressed && styles.pressed,
-                ]}
-                onPress={() => router.push('/(admin)/designs')}
+            recentDesigns.map((design, index) => (
+              <Animated.View
+                key={`${design._id}-${focusCycle}`}
+                entering={FadeInDown.delay(Math.min(index, 10) * 50).duration(230)}
               >
-                <View style={styles.thumbnailPlaceholder}>
-                  {design.imageUrl ? (
-                    <Image
-                      accessibilityLabel={`${design.title} design`}
-                      source={{ uri: design.imageUrl }}
-                      style={styles.thumbnail}
-                      resizeMode="cover"
-                    />
-                  ) : (
-                    <MaterialCommunityIcons
-                      name="image-outline"
-                      size={24}
-                      color={theme.colors.primary}
-                    />
-                  )}
-                </View>
-                <View style={styles.recentInfo}>
-                  <Text style={styles.recentTitle} numberOfLines={1}>
-                    {design.title}
-                  </Text>
-                  <Text style={styles.recentSubtitle}>
-                    {design.stitchCount.toLocaleString()} stitches
-                  </Text>
-                </View>
-              </Pressable>
+                <AdminPressable
+                  accessibilityRole="button"
+                  style={styles.recentCard}
+                  onPress={() => router.push('/(admin)/designs')}
+                >
+                  <View style={styles.thumbnailPlaceholder}>
+                    {design.imageUrl ? (
+                      <Image
+                        accessibilityLabel={`${design.title} design`}
+                        source={{ uri: design.imageUrl }}
+                        style={styles.thumbnail}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <MaterialCommunityIcons
+                        name="image-outline"
+                        size={24}
+                        color={theme.colors.primary}
+                      />
+                    )}
+                  </View>
+                  <View style={styles.recentInfo}>
+                    <Text style={styles.recentTitle} numberOfLines={1}>
+                      {design.title}
+                    </Text>
+                    <Text style={styles.recentSubtitle}>
+                      {design.stitchCount.toLocaleString()} stitches
+                    </Text>
+                  </View>
+                </AdminPressable>
+              </Animated.View>
             ))
           )}
-        </View>
+        </AdminGlassCard>
       </ScrollView>
     </View>
   );
@@ -163,15 +343,97 @@ export default function DashboardScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   scrollContent: {
     paddingHorizontal: theme.spacing.xl,
     paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing.xl,
   },
-  pressed: {
-    opacity: 0.85,
+  dashboardSearchShell: {
+    marginBottom: theme.spacing.md,
+  },
+  dashboardSearchContent: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 0,
+  },
+  dashboardSearchInput: {
+    flex: 1,
+    minWidth: 0,
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
+  },
+  clearSearchButton: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.full,
+  },
+  searchResultsShell: {
+    marginBottom: theme.spacing.lg,
+  },
+  searchResultsContent: {
+    gap: theme.spacing.sm,
+  },
+  searchResultsTitle: {
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.body,
+  },
+  searchLoading: {
+    gap: theme.spacing.sm,
+  },
+  searchGroup: {
+    gap: theme.spacing.xs,
+  },
+  searchGroupTitle: {
+    marginTop: theme.spacing.xs,
+    marginBottom: theme.spacing.xxs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.caption,
+  },
+  searchResultRow: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+    borderRadius: theme.radius.md,
+  },
+  searchResultIcon: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surface,
+  },
+  searchResultText: {
+    flex: 1,
+  },
+  searchResultName: {
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.bodySmall,
+  },
+  searchResultMeta: {
+    marginTop: 2,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.caption,
+  },
+  noSearchResults: {
+    paddingVertical: theme.spacing.xs,
+    color: theme.colors.steel,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
   },
   statsRow: {
     flexDirection: 'row',
@@ -180,13 +442,10 @@ const styles = StyleSheet.create({
   },
   statCard: {
     flex: 1,
-    backgroundColor: theme.colors.canvas,
-    borderColor: theme.colors.hairlineSoft,
-    borderWidth: 1,
-    borderTopWidth: 2,
-    borderTopColor: theme.colors.primary,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.xl,
+  },
+  statCardContent: {
+    minHeight: 160,
+    padding: theme.spacing.md,
   },
   statIconBox: {
     width: 40,
@@ -224,18 +483,21 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.bodySmall,
     color: theme.colors.primary,
   },
+  viewAllButton: {
+    borderRadius: theme.radius.sm,
+  },
   recentList: {
     gap: theme.spacing.sm,
+  },
+  recentListShell: {
+    marginBottom: theme.spacing.md,
   },
   recentCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.canvas,
-    borderWidth: 1,
-    borderColor: theme.colors.hairline,
-    borderRadius: theme.radius.lg,
-    padding: theme.spacing.md,
     gap: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+    borderRadius: theme.radius.md,
   },
   skeletonRecentList: {
     gap: theme.spacing.sm,
@@ -244,9 +506,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
-    padding: theme.spacing.md,
-    borderRadius: theme.radius.lg,
-    backgroundColor: theme.colors.canvas,
+    paddingVertical: theme.spacing.xs,
   },
   skeletonRecentInfo: {
     flex: 1,
@@ -280,6 +540,9 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.regular,
     fontSize: theme.fontSizes.bodySmall,
     textAlign: 'center',
+  },
+  retryButton: {
+    borderRadius: theme.radius.sm,
   },
   retryText: {
     color: theme.colors.primary,

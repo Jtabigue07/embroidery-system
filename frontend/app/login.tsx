@@ -2,10 +2,11 @@ import { Feather } from '@expo/vector-icons';
 import { isAxiosError } from 'axios';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   ImageBackground,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -49,6 +50,25 @@ export default function LoginScreen() {
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  // Track keyboard height so we can reserve bottom scroll space on Android
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const onShow = Keyboard.addListener(showEvent, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const onHide = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, []);
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -82,12 +102,15 @@ export default function LoginScreen() {
     }
   };
 
+  const isAndroid = Platform.OS === 'android';
+
   return (
     <View style={styles.root}>
       {BG_IMAGE ? (
         <ImageBackground
           source={BG_IMAGE}
           resizeMode="cover"
+          imageStyle={styles.backgroundImage}
           style={StyleSheet.absoluteFill}
         >
           <View style={styles.bgVeil} />
@@ -98,7 +121,7 @@ export default function LoginScreen() {
             colors={['#F7EFE5', '#F3E6DD', '#F2E3EA']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
+            style={[StyleSheet.absoluteFill, { opacity: 0.22 }]}
           />
           <View pointerEvents="none" style={styles.fallbackBlobTop} />
           <View pointerEvents="none" style={styles.fallbackBlobBottom} />
@@ -108,9 +131,10 @@ export default function LoginScreen() {
       <SafeAreaView style={styles.safeArea} edges={['top']}>
         <KeyboardAvoidingView
           style={styles.keyboardView}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
         >
-          {/* Back button — pinned at top, doesn't affect card centering */}
+          {/* Back button — pinned at top */}
           <View style={styles.topBar}>
             <Pressable
               accessibilityRole="button"
@@ -125,113 +149,124 @@ export default function LoginScreen() {
             </Pressable>
           </View>
 
-          {/* Card centered in remaining space */}
+          {/* Scrollable card area */}
           <ScrollView
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                // Extra bottom padding when keyboard is open so Password + Login
+                // can be scrolled above the keyboard on Android
+                paddingBottom: isAndroid
+                  ? Math.max(16, keyboardHeight + 24)
+                  : 16,
+              },
+            ]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.card}>
-              <Text style={styles.title}>Welcome Back</Text>
-              <Text style={styles.subtitle}>
-                Ready to continue your embroidery journey?{'\n'}
-                Your work is waiting inside.
-              </Text>
+            <View style={styles.centerWrap}>
+              <View style={styles.card}>
+                <Text style={styles.title}>Welcome Back</Text>
+                <Text style={styles.subtitle}>
+                  Ready to continue your embroidery journey?{'\n'}
+                  Your work is waiting inside.
+                </Text>
 
-              {/* Email */}
-              <View style={styles.inputWrapper}>
-                <Feather
-                  name="mail"
-                  size={19}
-                  color={AUTH.iconMuted}
-                  style={styles.leftIcon}
-                />
-                <TextInput
-                  style={styles.input}
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="Email address"
-                  placeholderTextColor={AUTH.placeholder}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  textContentType="emailAddress"
-                  editable={!isSubmitting}
-                  returnKeyType="next"
-                />
-              </View>
-
-              {/* Password */}
-              <View style={styles.inputWrapper}>
-                <Feather
-                  name="lock"
-                  size={19}
-                  color={AUTH.iconMuted}
-                  style={styles.leftIcon}
-                />
-                <TextInput
-                  style={styles.input}
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Password"
-                  placeholderTextColor={AUTH.placeholder}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoComplete="password"
-                  textContentType="password"
-                  editable={!isSubmitting}
-                  onSubmitEditing={() => void handleLogin()}
-                  returnKeyType="go"
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={
-                    showPassword ? 'Hide password' : 'Show password'
-                  }
-                  onPress={() => setShowPassword((prev) => !prev)}
-                  hitSlop={10}
-                  style={styles.eyeButton}
-                >
+                {/* Email */}
+                <View style={styles.inputWrapper}>
                   <Feather
-                    name={showPassword ? 'eye-off' : 'eye'}
+                    name="mail"
                     size={19}
                     color={AUTH.iconMuted}
+                    style={styles.leftIcon}
                   />
+                  <TextInput
+                    style={styles.input}
+                    value={email}
+                    onChangeText={setEmail}
+                    placeholder="Email address"
+                    placeholderTextColor={AUTH.placeholder}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="email"
+                    textContentType="emailAddress"
+                    editable={!isSubmitting}
+                    returnKeyType="next"
+                  />
+                </View>
+
+                {/* Password */}
+                <View style={styles.inputWrapper}>
+                  <Feather
+                    name="lock"
+                    size={19}
+                    color={AUTH.iconMuted}
+                    style={styles.leftIcon}
+                  />
+                  <TextInput
+                    style={styles.input}
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="Password"
+                    placeholderTextColor={AUTH.placeholder}
+                    secureTextEntry={!showPassword}
+                    autoCapitalize="none"
+                    autoComplete="password"
+                    textContentType="password"
+                    editable={!isSubmitting}
+                    onSubmitEditing={() => void handleLogin()}
+                    returnKeyType="go"
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showPassword ? 'Hide password' : 'Show password'
+                    }
+                    onPress={() => setShowPassword((prev) => !prev)}
+                    hitSlop={10}
+                    style={styles.eyeButton}
+                  >
+                    <Feather
+                      name={showPassword ? 'eye-off' : 'eye'}
+                      size={19}
+                      color={AUTH.iconMuted}
+                    />
+                  </Pressable>
+                </View>
+
+                {/* Error */}
+                {errorMessage ? (
+                  <Text accessibilityRole="alert" style={styles.error}>
+                    {errorMessage}
+                  </Text>
+                ) : null}
+
+                {/* Primary button */}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Login"
+                  onPress={() => void handleLogin()}
+                  disabled={isSubmitting}
+                  style={({ pressed }) => [
+                    styles.buttonWrap,
+                    (pressed || isSubmitting) && styles.pressed,
+                  ]}
+                >
+                  <LinearGradient
+                    colors={AUTH.buttonGradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.button}
+                  >
+                    {isSubmitting ? (
+                      <ActivityIndicator color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.buttonText}>Login</Text>
+                    )}
+                  </LinearGradient>
                 </Pressable>
               </View>
-
-              {/* Error */}
-              {errorMessage ? (
-                <Text accessibilityRole="alert" style={styles.error}>
-                  {errorMessage}
-                </Text>
-              ) : null}
-
-              {/* Primary button */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Login"
-                onPress={() => void handleLogin()}
-                disabled={isSubmitting}
-                style={({ pressed }) => [
-                  styles.buttonWrap,
-                  (pressed || isSubmitting) && styles.pressed,
-                ]}
-              >
-                <LinearGradient
-                  colors={AUTH.buttonGradient}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 0 }}
-                  style={styles.button}
-                >
-                  {isSubmitting ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.buttonText}>Login</Text>
-                  )}
-                </LinearGradient>
-              </Pressable>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -243,7 +278,10 @@ export default function LoginScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AUTH.fallbackBg,
+    backgroundColor: 'transparent',
+  },
+  backgroundImage: {
+    opacity: 0.42,
   },
   bgVeil: {
     position: 'absolute',
@@ -272,7 +310,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(183, 156, 232, 0.25)',
   },
 
-  safeArea: { flex: 1 },
+  safeArea: { flex: 1, zIndex: 2 },
   keyboardView: { flex: 1 },
 
   topBar: {
@@ -294,13 +332,16 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.75 },
 
-  // Centered card area
+  // Scrollable area — no justifyContent: 'center' here (see centerWrap)
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
     paddingHorizontal: 16,
     paddingTop: 8,
-    paddingBottom: 16,
+  },
+  // Inner wrapper centers the card when there's room, scrolls when not
+  centerWrap: {
+    flex: 1,
+    justifyContent: 'center',
   },
 
   card: {
@@ -344,9 +385,7 @@ const styles = StyleSheet.create({
     borderColor: AUTH.inputBorder,
     backgroundColor: AUTH.inputBg,
   },
-  leftIcon: {
-    marginRight: 10,
-  },
+  leftIcon: { marginRight: 10 },
   input: {
     flex: 1,
     height: '100%',

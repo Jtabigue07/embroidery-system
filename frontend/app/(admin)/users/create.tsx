@@ -9,7 +9,6 @@ import {
   ImageBackground,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,6 +16,8 @@ import {
   View,
 } from 'react-native';
 import AdminHeader from '../../../components/AdminHeader';
+import AdminGlassCard from '../../../components/AdminGlassCard';
+import AdminPressable from '../../../components/AdminPressable';
 import {
   createUser,
   type UserRole,
@@ -25,8 +26,6 @@ import { theme } from '../../../constants/theme';
 
 const AUTH = {
   buttonGradient: ['#F5A3B8', '#B79CE8'] as const,
-  card: 'rgba(255, 255, 255, 0.88)',
-  cardBorder: 'rgba(255, 255, 255, 0.65)',
   heading: '#1A1A1A',
   subtitle: '#777777',
   inputBg: '#FFFFFF',
@@ -92,6 +91,7 @@ export default function CreateUserScreen() {
         <ImageBackground
           source={BG_IMAGE}
           resizeMode="cover"
+          imageStyle={styles.backgroundImage}
           style={StyleSheet.absoluteFill}
         >
           <View style={styles.bgVeil} />
@@ -102,7 +102,7 @@ export default function CreateUserScreen() {
             colors={['#F7EFE5', '#F3E6DD', '#F2E3EA']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
+            style={[StyleSheet.absoluteFill, { opacity: 0.22 }]}
           />
           <View pointerEvents="none" style={styles.fallbackBlobTop} />
           <View pointerEvents="none" style={styles.fallbackBlobBottom} />
@@ -120,7 +120,10 @@ export default function CreateUserScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.card}>
+          <AdminGlassCard
+            style={styles.card}
+            contentStyle={styles.cardContent}
+          >
             <View style={styles.iconBadge}>
               <Feather
                 name="user-plus"
@@ -176,7 +179,7 @@ export default function CreateUserScreen() {
                 onSubmitEditing={() => void submit()}
                 returnKeyType="go"
               />
-              <Pressable
+              <AdminPressable
                 accessibilityRole="button"
                 accessibilityLabel={
                   showPassword ? 'Hide password' : 'Show password'
@@ -190,7 +193,7 @@ export default function CreateUserScreen() {
                   size={18}
                   color={AUTH.iconMuted}
                 />
-              </Pressable>
+              </AdminPressable>
             </View>
 
             <Text style={styles.label}>Role</Text>
@@ -198,7 +201,7 @@ export default function CreateUserScreen() {
               {(['user', 'admin'] as const).map((option) => {
                 const active = role === option;
                 return (
-                  <Pressable
+                  <AdminPressable
                     key={option}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: active }}
@@ -222,19 +225,16 @@ export default function CreateUserScreen() {
                     >
                       {option === 'admin' ? 'Admin' : 'User'}
                     </Text>
-                  </Pressable>
+                  </AdminPressable>
                 );
               })}
             </View>
 
-            <Pressable
+            <AdminPressable
               accessibilityRole="button"
               onPress={() => void submit()}
               disabled={loading}
-              style={({ pressed }) => [
-                styles.buttonWrap,
-                (pressed || loading) && styles.pressed,
-              ]}
+              style={styles.buttonWrap}
             >
               <LinearGradient
                 colors={AUTH.buttonGradient}
@@ -248,8 +248,8 @@ export default function CreateUserScreen() {
                   <Text style={styles.submitText}>Create User</Text>
                 )}
               </LinearGradient>
-            </Pressable>
-          </View>
+            </AdminPressable>
+          </AdminGlassCard>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
@@ -259,7 +259,10 @@ export default function CreateUserScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AUTH.fallbackBg,
+    backgroundColor: 'transparent',
+  },
+  backgroundImage: {
+    opacity: 0.42,
   },
   bgVeil: {
     position: 'absolute',
@@ -288,7 +291,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(183, 156, 232, 0.25)',
   },
 
-  keyboardView: { flex: 1 },
+  keyboardView: { flex: 1, zIndex: 2 },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -298,16 +301,10 @@ const styles = StyleSheet.create({
   },
 
   card: {
+    marginVertical: theme.spacing.sm,
+  },
+  cardContent: {
     padding: 24,
-    borderRadius: 32,
-    backgroundColor: AUTH.card,
-    borderWidth: 1,
-    borderColor: AUTH.cardBorder,
-    shadowColor: '#5B4B73',
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.16,
-    shadowRadius: 28,
-    elevation: 10,
   },
   iconBadge: {
     alignSelf: 'center',
@@ -419,5 +416,4 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.bold,
     fontSize: theme.fontSizes.body,
   },
-  pressed: { opacity: 0.78 },
 });

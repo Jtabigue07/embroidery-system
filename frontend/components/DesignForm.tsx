@@ -1,21 +1,25 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Image,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Modal,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  type ScrollViewInstance,
+  type TextInputInstance,
   View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import ColorPicker, { HueSlider, Panel1 } from 'reanimated-color-picker';
+import AdminGlassCard from './AdminGlassCard';
+import AdminPressable from './AdminPressable';
 import type { Design } from '../services/designService';
 import { getSwatchColor, isValidHexColor } from '../utils/designColors';
 import { theme } from '../constants/theme';
@@ -73,6 +77,77 @@ export default function DesignForm({
     useState<ImagePicker.ImagePickerAsset | null>(null);
   const [colorPickerIndex, setColorPickerIndex] = useState<number | null>(null);
   const [pickerHex, setPickerHex] = useState('#FFFFFF');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const scrollViewRef = useRef<ScrollViewInstance | null>(null);
+  const inputRefs = useRef<Record<string, TextInputInstance | null>>({});
+  const focusedInputRef = useRef<TextInputInstance | null>(null);
+  const focusedInputKeyRef = useRef<string | null>(null);
+  const scrollOffsetRef = useRef(0);
+  const keyboardHeightRef = useRef(0);
+
+  const registerInput = useCallback(
+    (key: string, input: TextInputInstance | null) => {
+      inputRefs.current[key] = input;
+      if (focusedInputKeyRef.current === key) {
+        focusedInputRef.current = input;
+      }
+    },
+    []
+  );
+
+  const scrollFocusedInputIntoView = useCallback(() => {
+    const focusedInput = focusedInputRef.current;
+    const scrollView = scrollViewRef.current;
+    if (!focusedInput || !scrollView || keyboardHeightRef.current === 0) return;
+
+    requestAnimationFrame(() => {
+      scrollView.measureInWindow((_scrollX, scrollY, _scrollWidth, scrollHeight) => {
+        focusedInput.measureInWindow((_inputX, inputY, _inputWidth, inputHeight) => {
+          const visibleBottom = scrollY + scrollHeight;
+          const inputBottom = inputY + inputHeight;
+          const overlap = inputBottom + theme.spacing.sm - visibleBottom;
+
+          if (overlap > 0) {
+            scrollView.scrollTo({
+              y: scrollOffsetRef.current + overlap,
+              animated: true,
+            });
+          }
+        });
+      });
+    });
+  }, []);
+
+  const focusInput = useCallback(
+    (key: string) => {
+      focusedInputKeyRef.current = key;
+      focusedInputRef.current = inputRefs.current[key];
+      scrollFocusedInputIntoView();
+    },
+    [scrollFocusedInputIntoView]
+  );
+
+  useEffect(() => {
+    const showSubscription = Keyboard.addListener(
+      'keyboardDidShow',
+      (event) => {
+        keyboardHeightRef.current = event.endCoordinates.height;
+        setKeyboardHeight(event.endCoordinates.height);
+        requestAnimationFrame(() =>
+          requestAnimationFrame(scrollFocusedInputIntoView)
+        );
+      }
+    );
+    const hideSubscription = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardHeightRef.current = 0;
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      showSubscription.remove();
+      hideSubscription.remove();
+    };
+  }, [scrollFocusedInputIntoView]);
 
   const pickImage = async () => {
     try {
@@ -248,14 +323,27 @@ export default function DesignForm({
   return (
     <KeyboardAvoidingView
       style={styles.keyboardAvoiding}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <ScrollView
+        ref={scrollViewRef}
         style={styles.scrollView}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingBottom:
+              144 + (keyboardHeight > 0 ? 32 : 0),
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={(event) => {
+          scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+        }}
       >
-        <Pressable
+        <AdminGlassCard>
+        <AdminPressable
           accessibilityRole="button"
           accessibilityLabel="Choose design image"
           onPress={() => {
@@ -266,10 +354,7 @@ export default function DesignForm({
             }
           }}
           disabled={loading}
-          style={({ pressed }) => [
-            styles.imagePicker,
-            pressed && styles.pressed,
-          ]}
+          style={styles.imagePicker}
         >
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={styles.preview} />
@@ -284,7 +369,7 @@ export default function DesignForm({
               <Text style={styles.changeImageText}>Tap to change image</Text>
             </View>
           ) : null}
-        </Pressable>
+        </AdminPressable>
 
         <View style={styles.fieldGroup}>
           <Text style={styles.label}>Title *</Text>
@@ -293,6 +378,10 @@ export default function DesignForm({
             value={title}
             onChangeText={setTitle}
             placeholder="Design title"
+            ref={(input) => {
+              registerInput('title', input);
+            }}
+            onFocus={() => focusInput('title')}
             editable={!loading}
           />
         </View>
@@ -305,6 +394,10 @@ export default function DesignForm({
             onChangeText={setStitchCount}
             placeholder="e.g. 25000"
             keyboardType="numeric"
+            ref={(input) => {
+              registerInput('stitchCount', input);
+            }}
+            onFocus={() => focusInput('stitchCount')}
             editable={!loading}
           />
         </View>
@@ -318,6 +411,10 @@ export default function DesignForm({
               onChangeText={setWidth}
               placeholder="e.g. 127"
               keyboardType="numeric"
+              ref={(input) => {
+                registerInput('width', input);
+              }}
+              onFocus={() => focusInput('width')}
               editable={!loading}
             />
           </View>
@@ -329,6 +426,10 @@ export default function DesignForm({
               onChangeText={setHeight}
               placeholder="e.g. 196"
               keyboardType="numeric"
+              ref={(input) => {
+                registerInput('height', input);
+              }}
+              onFocus={() => focusInput('height')}
               editable={!loading}
             />
           </View>
@@ -336,14 +437,14 @@ export default function DesignForm({
 
         <View style={styles.sectionHeader}>
           <Text style={styles.sectionTitle}>Color Guide</Text>
-          <Pressable
+          <AdminPressable
             accessibilityRole="button"
             onPress={addColor}
             disabled={loading}
             style={styles.addColorButton}
           >
             <Text style={styles.addColorText}>+ Add Color</Text>
-          </Pressable>
+          </AdminPressable>
         </View>
         <Text style={styles.colorGuideHelp}>
           Each color requires a name, thread code, and HEX value.
@@ -358,6 +459,10 @@ export default function DesignForm({
                 value={color.colorName}
                 onChangeText={(value) => updateColor(index, 'colorName', value)}
                 placeholder="Color name"
+                ref={(input) => {
+                  registerInput(`color-${index}-name`, input);
+                }}
+                onFocus={() => focusInput(`color-${index}-name`)}
                 editable={!loading}
               />
               <TextInput
@@ -366,9 +471,13 @@ export default function DesignForm({
                 onChangeText={(value) => updateColor(index, 'code', value)}
                 placeholder="Thread code"
                 autoCapitalize="characters"
+                ref={(input) => {
+                  registerInput(`color-${index}-code`, input);
+                }}
+                onFocus={() => focusInput(`color-${index}-code`)}
                 editable={!loading}
               />
-              <Pressable
+              <AdminPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Remove color ${index + 1}`}
                 onPress={() => removeColor(index)}
@@ -377,7 +486,7 @@ export default function DesignForm({
                 style={styles.removeColorButton}
               >
                 <Text style={styles.removeColorText}>×</Text>
-              </Pressable>
+              </AdminPressable>
             </View>
             <View style={styles.hexRow}>
               <View
@@ -397,9 +506,13 @@ export default function DesignForm({
                 placeholder="HEX color (e.g. #A1B2C3)"
                 autoCapitalize="characters"
                 maxLength={7}
+                ref={(input) => {
+                  registerInput(`color-${index}-hex`, input);
+                }}
+                onFocus={() => focusInput(`color-${index}-hex`)}
                 editable={!loading}
               />
-              <Pressable
+              <AdminPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Choose HEX color for row ${index + 1}`}
                 onPress={() => openColorPicker(index)}
@@ -407,7 +520,7 @@ export default function DesignForm({
                 style={styles.pickColorButton}
               >
                 <Text style={styles.pickColorText}>Pick</Text>
-              </Pressable>
+              </AdminPressable>
             </View>
           </View>
         ))}
@@ -421,16 +534,17 @@ export default function DesignForm({
             placeholder="Optional notes about this design"
             multiline
             textAlignVertical="top"
+            ref={(input) => {
+              registerInput('notes', input);
+            }}
+            onFocus={() => focusInput('notes')}
             editable={!loading}
           />
         </View>
 
-        <Pressable
+        <AdminPressable
           accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.submitButton,
-            (pressed || loading) && styles.pressed,
-          ]}
+          style={styles.submitButton}
           onPress={() => void submitForm()}
           disabled={loading}
         >
@@ -439,7 +553,8 @@ export default function DesignForm({
           ) : (
             <Text style={styles.submitButtonText}>{submitLabel}</Text>
           )}
-        </Pressable>
+        </AdminPressable>
+        </AdminGlassCard>
       </ScrollView>
 
       <Modal
@@ -470,20 +585,20 @@ export default function DesignForm({
               <Text style={styles.pickerHexText}>{pickerHex}</Text>
             </View>
             <View style={styles.pickerActions}>
-              <Pressable
+              <AdminPressable
                 accessibilityRole="button"
                 onPress={closeColorPicker}
                 style={styles.pickerCancelButton}
               >
                 <Text style={styles.pickerCancelText}>Cancel</Text>
-              </Pressable>
-              <Pressable
+              </AdminPressable>
+              <AdminPressable
                 accessibilityRole="button"
                 onPress={savePickerColor}
                 style={styles.pickerSaveButton}
               >
                 <Text style={styles.pickerSaveText}>Use color</Text>
-              </Pressable>
+              </AdminPressable>
             </View>
           </View>
         </View>
@@ -498,11 +613,11 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   content: {
+    flexGrow: 1,
     padding: theme.spacing.md,
-    paddingBottom: theme.spacing.xxl,
   },
   imagePicker: {
     height: 210,
@@ -754,8 +869,5 @@ const styles = StyleSheet.create({
     color: theme.colors.onPrimary,
     fontSize: 16,
     fontWeight: '700',
-  },
-  pressed: {
-    opacity: 0.75,
   },
 });

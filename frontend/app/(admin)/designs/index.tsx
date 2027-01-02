@@ -1,57 +1,71 @@
-import { useCallback, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import axios from 'axios';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import AdminGlassCard from '../../../components/AdminGlassCard';
 import AdminHeader from '../../../components/AdminHeader';
+import AdminPressable from '../../../components/AdminPressable';
 import DesignCard from '../../../components/DesignCard';
-import { SkeletonCard } from '../../../components/Skeleton';
+import { Skeleton } from '../../../components/Skeleton';
 import {
   deleteDesign,
   getAllDesigns,
   type Design,
 } from '../../../services/designService';
+import { filterDesigns } from '../../../utils/adminSearch';
 import { theme } from '../../../constants/theme';
 
 export default function AdminDesignsScreen() {
   const router = useRouter();
   const [designs, setDesigns] = useState<Design[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const initialLoadCompleteRef = useRef(false);
   const [error, setError] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [focusCycle, setFocusCycle] = useState(0);
+  const [searchQuery, setSearchQuery] = useState('');
+  const filteredDesigns = useMemo(
+    () => filterDesigns(designs, searchQuery),
+    [designs, searchQuery]
+  );
 
   const loadDesigns = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
       setRefreshing(true);
-    } else {
-      setLoading(true);
+    } else if (!initialLoadCompleteRef.current) {
+      setIsLoading(true);
     }
     setError('');
 
     try {
       setDesigns(await getAllDesigns());
+      initialLoadCompleteRef.current = true;
     } catch (requestError) {
       const message = axios.isAxiosError<{ message?: string }>(requestError)
         ? requestError.response?.data?.message
         : undefined;
       setError(message || 'Unable to load designs. Please try again.');
     } finally {
-      setLoading(false);
+      setIsLoading(false);
       setRefreshing(false);
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
+      setFocusCycle((cycle) => cycle + 1);
       void loadDesigns();
     }, [loadDesigns])
   );
@@ -93,48 +107,61 @@ export default function AdminDesignsScreen() {
     }
   };
 
-  const renderDesign = ({ item }: { item: Design }) => (
-    <View style={styles.designItem}>
-      <DesignCard design={item} onPress={() => openEdit(item._id)} />
-      <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
+  const renderDesign = ({ item, index }: { item: Design; index: number }) => (
+    <Animated.View
+      key={`${item._id}-${focusCycle}`}
+      entering={FadeInDown.delay(Math.min(index, 10) * 50).duration(230)}
+    >
+      <View style={styles.designItem}>
+        <DesignCard
+          design={item}
           onPress={() => openEdit(item._id)}
-          style={({ pressed }) => [
-            styles.actionButton,
-            styles.editButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          <Text style={styles.editText}>Edit</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => confirmDelete(item)}
-          disabled={deletingId === item._id}
-          style={({ pressed }) => [
-            styles.actionButton,
-            styles.deleteButton,
-            pressed && styles.pressed,
-          ]}
-        >
-          {deletingId === item._id ? (
-            <ActivityIndicator size="small" color={theme.colors.brandError} />
-          ) : (
-            <Text style={styles.deleteText}>Delete</Text>
-          )}
-        </Pressable>
+          glass
+          showFavorite={false}
+        />
+        <View style={styles.actions}>
+          <AdminPressable
+            accessibilityRole="button"
+            onPress={() => openEdit(item._id)}
+            style={[styles.actionButton, styles.editButton]}
+          >
+            <Text style={styles.editText}>Edit</Text>
+          </AdminPressable>
+          <AdminPressable
+            accessibilityRole="button"
+            onPress={() => confirmDelete(item)}
+            disabled={deletingId === item._id}
+            style={[styles.actionButton, styles.deleteButton]}
+          >
+            {deletingId === item._id ? (
+              <ActivityIndicator size="small" color={theme.colors.brandError} />
+            ) : (
+              <Text style={styles.deleteText}>Delete</Text>
+            )}
+          </AdminPressable>
+        </View>
       </View>
-    </View>
+    </Animated.View>
   );
 
-  if (loading && designs.length === 0) {
+  if (isLoading) {
     return (
       <View style={styles.container}>
         <AdminHeader title="Designs" />
         <View style={styles.skeletonList}>
-          {[0, 1, 2].map((item) => (
-            <SkeletonCard key={item} />
+          {[0, 1, 2, 3].map((item) => (
+            <AdminGlassCard
+              key={item}
+              style={styles.skeletonCard}
+              contentStyle={styles.skeletonContent}
+            >
+              <Skeleton width={84} height={84} borderRadius={14} />
+              <View style={styles.skeletonInfo}>
+                <Skeleton width="72%" height={16} borderRadius={6} />
+                <Skeleton width="48%" height={11} borderRadius={6} />
+                <Skeleton width="35%" height={11} borderRadius={6} />
+              </View>
+            </AdminGlassCard>
           ))}
         </View>
       </View>
@@ -147,9 +174,12 @@ export default function AdminDesignsScreen() {
         <AdminHeader title="Designs" />
         <View style={styles.centered}>
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryButton} onPress={() => void loadDesigns()}>
+          <AdminPressable
+            style={styles.retryButton}
+            onPress={() => void loadDesigns()}
+          >
             <Text style={styles.retryText}>Try Again</Text>
-          </Pressable>
+          </AdminPressable>
         </View>
       </View>
     );
@@ -158,10 +188,36 @@ export default function AdminDesignsScreen() {
   return (
     <View style={styles.container}>
       <AdminHeader title="Designs" />
+      <View style={styles.searchWrap}>
+        <AdminGlassCard contentStyle={styles.searchContent}>
+          <Feather name="search" size={18} color={theme.colors.stone} />
+          <TextInput
+            accessibilityLabel="Search designs"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            placeholder="Search title, notes, colors..."
+            placeholderTextColor={theme.colors.muted}
+            returnKeyType="search"
+            style={styles.searchInput}
+          />
+          {searchQuery ? (
+            <AdminPressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear design search"
+              onPress={() => setSearchQuery('')}
+              hitSlop={8}
+              style={styles.clearSearchButton}
+            >
+              <Feather name="x" size={17} color={theme.colors.stone} />
+            </AdminPressable>
+          ) : null}
+        </AdminGlassCard>
+      </View>
       <FlatList
-        data={designs}
+        data={filteredDesigns}
         keyExtractor={(item) => item._id}
         renderItem={renderDesign}
+        extraData={focusCycle}
         contentContainerStyle={[
           styles.listContent,
           designs.length === 0 && styles.emptyListContent,
@@ -174,43 +230,61 @@ export default function AdminDesignsScreen() {
           />
         }
         ListHeaderComponent={
-          <View style={styles.listHeader}>
-            <Text style={styles.count}>
-              {designs.length} {designs.length === 1 ? 'design' : 'designs'}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={openCreate}
-              style={({ pressed }) => [
-                styles.addButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.addButtonText}>+ Add Design</Text>
-            </Pressable>
+          <View>
+            <View style={styles.listHeader}>
+              <Text style={styles.count}>
+                {searchQuery.trim()
+                  ? `${filteredDesigns.length} of ${designs.length} designs`
+                  : `${designs.length} ${designs.length === 1 ? 'design' : 'designs'}`}
+              </Text>
+              <AdminPressable
+                accessibilityRole="button"
+                onPress={openCreate}
+                style={styles.addButton}
+              >
+                <Text style={styles.addButtonText}>+ Add Design</Text>
+              </AdminPressable>
+            </View>
           </View>
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>🧵</Text>
-            <Text style={styles.emptyTitle}>No designs yet</Text>
-            <Text style={styles.emptyText}>
-              Add your first embroidery design to get started.
-            </Text>
+            {searchQuery.trim() ? (
+              <>
+                <Text style={styles.emptyTitle}>No matching designs</Text>
+                <Text style={styles.emptyText}>
+                  Try another title, note, color, or measurement.
+                </Text>
+                <AdminPressable
+                  onPress={() => setSearchQuery('')}
+                  style={styles.clearSearchResult}
+                >
+                  <Text style={styles.clearSearchText}>Clear search</Text>
+                </AdminPressable>
+              </>
+            ) : (
+              <>
+                <Text style={styles.emptyIcon}>🧵</Text>
+                <Text style={styles.emptyTitle}>No designs yet</Text>
+                <Text style={styles.emptyText}>
+                  Add your first embroidery design to get started.
+                </Text>
+              </>
+            )}
           </View>
         }
         ListFooterComponent={
           error ? <Text style={styles.inlineError}>{error}</Text> : undefined
         }
       />
-      <Pressable
+      <AdminPressable
         accessibilityRole="button"
         accessibilityLabel="Add design"
         onPress={openCreate}
-        style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
+        style={styles.fab}
       >
         <Text style={styles.fabText}>+</Text>
-      </Pressable>
+      </AdminPressable>
     </View>
   );
 }
@@ -218,7 +292,35 @@ export default function AdminDesignsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
+  },
+  searchWrap: {
+    paddingHorizontal: theme.spacing.md,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: theme.spacing.xs,
+    backgroundColor: 'rgba(255, 245, 248, 0.42)',
+  },
+  searchContent: {
+    minHeight: 52,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: 0,
+  },
+  searchInput: {
+    flex: 1,
+    minWidth: 0,
+    color: theme.colors.ink,
+    fontFamily: theme.fonts.regular,
+    fontSize: theme.fontSizes.bodySmall,
+  },
+  clearSearchButton: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: theme.radius.full,
   },
   listContent: {
     padding: theme.spacing.md,
@@ -284,9 +386,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  pressed: {
-    opacity: 0.75,
-  },
   fab: {
     position: 'absolute',
     right: 22,
@@ -313,12 +412,24 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: theme.spacing.md,
   },
+  skeletonCard: {
+    marginBottom: theme.spacing.sm,
+  },
+  skeletonContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  skeletonInfo: {
+    flex: 1,
+    gap: 8,
+  },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   errorText: {
     color: theme.colors.brandError,
@@ -356,6 +467,18 @@ const styles = StyleSheet.create({
     color: theme.colors.steel,
     fontSize: 14,
     textAlign: 'center',
+  },
+  clearSearchResult: {
+    marginTop: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+    borderRadius: theme.radius.full,
+    backgroundColor: theme.colors.surface,
+  },
+  clearSearchText: {
+    color: theme.colors.primary,
+    fontFamily: theme.fonts.semiBold,
+    fontSize: theme.fontSizes.caption,
   },
   inlineError: {
     paddingVertical: 10,

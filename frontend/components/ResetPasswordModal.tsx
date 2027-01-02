@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import axios from 'axios';
+import AdminGlassCard from './AdminGlassCard';
+import AdminPressable from './AdminPressable';
 import { resetUserPassword } from '../services/userService';
 import { theme } from '../constants/theme';
 
@@ -29,13 +30,6 @@ export default function ResetPasswordModal({
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (visible) {
-      setNewPassword('');
-      setConfirmPassword('');
-    }
-  }, [visible, userId]);
 
   const submit = async () => {
     if (newPassword.length < 6) {
@@ -74,7 +68,7 @@ export default function ResetPasswordModal({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={styles.card}>
+        <AdminGlassCard contentStyle={styles.cardContent}>
           <Text style={styles.title}>Reset Password</Text>
           <TextInput
             style={styles.input}
@@ -95,14 +89,14 @@ export default function ResetPasswordModal({
             editable={!loading}
           />
           <View style={styles.actions}>
-            <Pressable
+            <AdminPressable
               onPress={onClose}
               disabled={loading}
               style={[styles.button, styles.cancelButton]}
             >
               <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable
+            </AdminPressable>
+            <AdminPressable
               onPress={() => void submit()}
               disabled={loading}
               style={[styles.button, styles.primaryButton]}
@@ -112,9 +106,9 @@ export default function ResetPasswordModal({
               ) : (
                 <Text style={styles.primaryText}>Reset</Text>
               )}
-            </Pressable>
+            </AdminPressable>
           </View>
-        </View>
+        </AdminGlassCard>
       </View>
     </Modal>
   );
@@ -127,10 +121,8 @@ const styles = StyleSheet.create({
     padding: 22,
     backgroundColor: 'rgba(26,26,26,0.45)',
   },
-  card: {
+  cardContent: {
     padding: 20,
-    borderRadius: 16,
-    backgroundColor: theme.colors.canvas,
   },
   title: {
     marginBottom: 17,

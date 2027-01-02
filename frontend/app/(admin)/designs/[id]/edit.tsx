@@ -1,8 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -13,8 +11,11 @@ import {
   useRouter,
 } from 'expo-router';
 import axios from 'axios';
+import AdminGlassCard from '../../../../components/AdminGlassCard';
 import AdminHeader from '../../../../components/AdminHeader';
+import AdminPressable from '../../../../components/AdminPressable';
 import DesignForm from '../../../../components/DesignForm';
+import { Skeleton } from '../../../../components/Skeleton';
 import { theme } from '../../../../constants/theme';
 import {
   getDesignById,
@@ -97,9 +98,16 @@ export default function EditDesignScreen() {
     return (
       <View style={styles.container}>
         <AdminHeader title="Edit Design" />
-        <View style={styles.centered}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text style={styles.statusText}>Loading design...</Text>
+        <View style={styles.loadingContent}>
+          <AdminGlassCard contentStyle={styles.loadingCard}>
+            <Skeleton width="100%" height={210} borderRadius={theme.radius.lg} />
+            <Skeleton width="58%" height={16} borderRadius={6} style={styles.skeletonLine} />
+            <Skeleton width="100%" height={48} borderRadius={theme.radius.md} />
+            <Skeleton width="38%" height={16} borderRadius={6} style={styles.skeletonLine} />
+            <Skeleton width="100%" height={48} borderRadius={theme.radius.md} />
+            <Skeleton width="44%" height={16} borderRadius={6} style={styles.skeletonLine} />
+            <Skeleton width="100%" height={48} borderRadius={theme.radius.md} />
+          </AdminGlassCard>
         </View>
       </View>
     );
@@ -111,13 +119,13 @@ export default function EditDesignScreen() {
         <AdminHeader title="Edit Design" />
         <View style={styles.centered}>
           <Text style={styles.errorText}>{error || 'Design not found.'}</Text>
-          <Pressable
+          <AdminPressable
             accessibilityRole="button"
             onPress={() => void loadDesign()}
             style={styles.retryButton}
           >
             <Text style={styles.retryText}>Try Again</Text>
-          </Pressable>
+          </AdminPressable>
         </View>
       </View>
     );
@@ -148,11 +156,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: theme.colors.background,
+    backgroundColor: 'transparent',
   },
-  statusText: {
-    marginTop: 12,
-    color: theme.colors.steel,
+  loadingContent: {
+    flex: 1,
+    padding: theme.spacing.md,
+    backgroundColor: 'transparent',
+  },
+  loadingCard: {
+    gap: theme.spacing.sm,
+  },
+  skeletonLine: {
+    marginTop: theme.spacing.xs,
   },
   errorText: {
     color: theme.colors.brandError,

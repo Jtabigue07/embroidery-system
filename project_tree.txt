@@ -43,12 +43,6 @@
 │   ├── requirements.txt
 │   └── vercel.json
 ├── frontend/
-│   ├── .expo/
-│   │   ├── cache/
-│   │   │   └── eslint/
-│   │   │       └── .cache_1hd0x3
-│   │   ├── devices.json
-│   │   └── README.md
 │   ├── app/
 │   │   ├── (admin)/
 │   │   │   ├── designs/
@@ -67,6 +61,7 @@
 │   │   │   ├── (tabs)/
 │   │   │   │   ├── _layout.tsx
 │   │   │   │   ├── catalog.tsx
+│   │   │   │   ├── favorites.tsx
 │   │   │   │   ├── profile.tsx
 │   │   │   │   └── search.tsx
 │   │   │   ├── design/
@@ -81,20 +76,36 @@
 │   │   ├── android-icon-background.png
 │   │   ├── android-icon-foreground.png
 │   │   ├── android-icon-monochrome.png
+│   │   ├── embroidery-bg.webp
 │   │   ├── favicon.png
 │   │   ├── icon.png
+│   │   ├── logo.png
+│   │   ├── logo.webp
+│   │   ├── slider1.webp
+│   │   ├── slider2.webp
+│   │   ├── slider3.webp
 │   │   └── splash-icon.png
 │   ├── components/
 │   │   ├── AdminDrawer.tsx
+│   │   ├── AdminGlassCard.tsx
 │   │   ├── AdminHeader.tsx
+│   │   ├── AdminPressable.tsx
+│   │   ├── Avatar.tsx
+│   │   ├── BannerCarousel.tsx
 │   │   ├── ChangeRoleModal.tsx
 │   │   ├── ColorPickerModal.tsx
 │   │   ├── DesignCard.tsx
 │   │   ├── DesignForm.tsx
 │   │   ├── FilterModal.tsx
+│   │   ├── HeartButton.tsx
 │   │   ├── ResetPasswordModal.tsx
 │   │   ├── RulerOverlay.tsx
+│   │   ├── ShopRow.tsx
+│   │   ├── Skeleton.tsx
 │   │   ├── StitchRenderer.tsx
+│   │   ├── StitchRevealOverlay.tsx
+│   │   ├── SwipeToLogin.tsx
+│   │   ├── TrendingCard.tsx
 │   │   └── UserTabBar.tsx
 │   ├── constants/
 │   │   └── theme.ts
@@ -109,7 +120,9 @@
 │   │   ├── designService.ts
 │   │   └── userService.ts
 │   ├── utils/
-│   │   └── designColors.ts
+│   │   ├── adminSearch.ts
+│   │   ├── designColors.ts
+│   │   └── recentViews.ts
 │   ├── .env
 │   ├── .gitignore
 │   ├── .npmrc
@@ -122,6 +135,7 @@
 │   ├── package.json
 │   ├── package-lock.json
 │   └── tsconfig.json
+├── project_tree.txt
 ├── README.md
 ├── tree.ps1
 └── tsconfig.json

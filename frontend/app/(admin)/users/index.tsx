@@ -1,9 +1,8 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -11,7 +10,10 @@ import {
 } from 'react-native';
 import axios from 'axios';
 import { useFocusEffect, useRouter } from 'expo-router';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import AdminGlassCard from '../../../components/AdminGlassCard';
 import AdminHeader from '../../../components/AdminHeader';
+import AdminPressable from '../../../components/AdminPressable';
 import ChangeRoleModal from '../../../components/ChangeRoleModal';
 import ResetPasswordModal from '../../../components/ResetPasswordModal';
 import { useAuth } from '../../../context/AuthContext';
@@ -33,35 +35,39 @@ export default function AdminUsersScreen() {
   const router = useRouter();
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<ManagedUser[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const initialLoadCompleteRef = useRef(false);
   const [error, setError] = useState('');
   const [busyUserId, setBusyUserId] = useState<string | null>(null);
   const [passwordUser, setPasswordUser] = useState<ManagedUser | null>(null);
   const [roleUser, setRoleUser] = useState<ManagedUser | null>(null);
+  const [focusCycle, setFocusCycle] = useState(0);
 
   const loadUsers = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
       setRefreshing(true);
-    } else {
-      setLoading(true);
+    } else if (!initialLoadCompleteRef.current) {
+      setIsLoading(true);
     }
     setError('');
 
     try {
       setUsers(await getUsers());
+      initialLoadCompleteRef.current = true;
     } catch (requestError) {
       setError(
         getErrorMessage(requestError) || 'Unable to load users. Please try again.'
       );
     } finally {
-      setLoading(false);
+      setIsLoading(false);
       setRefreshing(false);
     }
   }, []);
 
   useFocusEffect(
     useCallback(() => {
+      setFocusCycle((cycle) => cycle + 1);
       void loadUsers();
     }, [loadUsers])
   );
@@ -128,12 +134,25 @@ export default function AdminUsersScreen() {
     }
   };
 
-  const renderUser = ({ item }: { item: ManagedUser }) => {
+  const renderUser = ({
+    item,
+    index,
+  }: {
+    item: ManagedUser;
+    index: number;
+  }) => {
     const isCurrentUser = item._id === currentUser?._id;
     const isBusy = busyUserId === item._id;
 
     return (
-      <View style={styles.userCard}>
+      <Animated.View
+        key={`${item._id}-${focusCycle}`}
+        entering={FadeInDown.delay(Math.min(index, 10) * 50).duration(230)}
+      >
+        <AdminGlassCard
+          style={styles.userCard}
+          contentStyle={styles.userCardContent}
+        >
         <View style={styles.userHeader}>
           <View style={styles.userDetails}>
             <Text style={styles.email} numberOfLines={2}>
@@ -190,7 +209,7 @@ export default function AdminUsersScreen() {
 
         {!isCurrentUser ? (
           <View style={styles.actions}>
-            <Pressable
+            <AdminPressable
               onPress={() => changeStatus(item)}
               disabled={isBusy}
               style={[styles.actionButton, styles.statusAction]}
@@ -198,48 +217,53 @@ export default function AdminUsersScreen() {
               <Text style={styles.statusActionText}>
                 {item.isActive ? 'Deactivate' : 'Activate'}
               </Text>
-            </Pressable>
-            <Pressable
+            </AdminPressable>
+            <AdminPressable
               onPress={() => setPasswordUser(item)}
               disabled={isBusy}
               style={[styles.actionButton, styles.neutralAction]}
             >
               <Text style={styles.neutralActionText}>Reset Password</Text>
-            </Pressable>
-            <Pressable
+            </AdminPressable>
+            <AdminPressable
               onPress={() => setRoleUser(item)}
               disabled={isBusy}
               style={[styles.actionButton, styles.neutralAction]}
             >
               <Text style={styles.neutralActionText}>Change Role</Text>
-            </Pressable>
-            <Pressable
+            </AdminPressable>
+            <AdminPressable
               onPress={() => confirmDelete(item)}
               disabled={isBusy}
               style={[styles.actionButton, styles.deleteAction]}
             >
               <Text style={styles.deleteActionText}>Delete</Text>
-            </Pressable>
+            </AdminPressable>
           </View>
         ) : null}
-      </View>
+        </AdminGlassCard>
+      </Animated.View>
     );
   };
 
-  if (loading && users.length === 0) {
+  if (isLoading) {
     return (
       <View style={styles.container}>
         <AdminHeader title="Users" />
         <View style={styles.skeletonList}>
-          {[0, 1, 2].map((item) => (
-            <View key={item} style={styles.userCard}>
+          {[0, 1, 2, 3].map((item) => (
+            <AdminGlassCard
+              key={item}
+              style={styles.userCard}
+              contentStyle={styles.userCardContent}
+            >
               <Skeleton width="68%" height={16} borderRadius={6} />
               <View style={styles.skeletonBadges}>
                 <Skeleton width={54} height={24} borderRadius={12} />
                 <Skeleton width={58} height={24} borderRadius={12} />
               </View>
               <View style={styles.skeletonActions}>
-                {[0, 1, 2].map((action) => (
+                {[0, 1, 2, 3].map((action) => (
                   <Skeleton
                     key={action}
                     width={88}
@@ -248,7 +272,7 @@ export default function AdminUsersScreen() {
                   />
                 ))}
               </View>
-            </View>
+            </AdminGlassCard>
           ))}
         </View>
       </View>
@@ -261,12 +285,12 @@ export default function AdminUsersScreen() {
         <AdminHeader title="Users" />
         <View style={styles.centered}>
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable
+          <AdminPressable
             onPress={() => void loadUsers()}
             style={styles.retryButton}
           >
             <Text style={styles.retryText}>Try Again</Text>
-          </Pressable>
+          </AdminPressable>
         </View>
       </View>
     );
@@ -279,6 +303,7 @@ export default function AdminUsersScreen() {
         data={users}
         keyExtractor={(item) => item._id}
         renderItem={renderUser}
+        extraData={focusCycle}
         contentContainerStyle={[
           styles.listContent,
           users.length === 0 && styles.emptyListContent,
@@ -291,20 +316,19 @@ export default function AdminUsersScreen() {
           />
         }
         ListHeaderComponent={
-          <View style={styles.listHeader}>
-            <Text style={styles.count}>
-              {users.length} {users.length === 1 ? 'account' : 'accounts'}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => router.push('/(admin)/users/create')}
-              style={({ pressed }) => [
-                styles.addButton,
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.addButtonText}>+ Add User</Text>
-            </Pressable>
+          <View>
+            <View style={styles.listHeader}>
+              <Text style={styles.count}>
+                {users.length} {users.length === 1 ? 'account' : 'accounts'}
+              </Text>
+              <AdminPressable
+                accessibilityRole="button"
+                onPress={() => router.push('/(admin)/users/create')}
+                style={styles.addButton}
+              >
+                <Text style={styles.addButtonText}>+ Add User</Text>
+              </AdminPressable>
+            </View>
           </View>
         }
         ListEmptyComponent={
@@ -320,19 +344,23 @@ export default function AdminUsersScreen() {
         }
       />
 
-      <ResetPasswordModal
-        visible={passwordUser !== null}
-        userId={passwordUser?._id || ''}
-        onClose={() => setPasswordUser(null)}
-        onSuccess={() => void loadUsers(true)}
-      />
-      <ChangeRoleModal
-        visible={roleUser !== null}
-        userId={roleUser?._id || ''}
-        currentRole={roleUser?.role || 'user'}
-        onClose={() => setRoleUser(null)}
-        onSuccess={() => void loadUsers(true)}
-      />
+      {passwordUser ? (
+        <ResetPasswordModal
+          visible
+          userId={passwordUser._id}
+          onClose={() => setPasswordUser(null)}
+          onSuccess={() => void loadUsers(true)}
+        />
+      ) : null}
+      {roleUser ? (
+        <ChangeRoleModal
+          visible
+          userId={roleUser._id}
+          currentRole={roleUser.role}
+          onClose={() => setRoleUser(null)}
+          onSuccess={() => void loadUsers(true)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -340,7 +368,7 @@ export default function AdminUsersScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   listContent: {
     padding: theme.spacing.md,
@@ -373,16 +401,9 @@ const styles = StyleSheet.create({
   },
   userCard: {
     marginBottom: 12,
-    padding: 15,
-    borderRadius: 12,
-    backgroundColor: theme.colors.canvas,
-    borderWidth: 1,
-    borderColor: theme.colors.primarySoft,
-    shadowColor: theme.colors.primary,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 6,
-    elevation: 2,
+  },
+  userCardContent: {
+    padding: theme.spacing.md,
   },
   userHeader: {
     flexDirection: 'row',
@@ -485,9 +506,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  pressed: {
-    opacity: 0.75,
-  },
   skeletonList: {
     flex: 1,
     padding: theme.spacing.md,
@@ -497,7 +515,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   skeletonBadges: {
     flexDirection: 'row',

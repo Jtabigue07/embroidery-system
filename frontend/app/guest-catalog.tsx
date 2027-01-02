@@ -1,4 +1,3 @@
-import { Feather } from '@expo/vector-icons';
 import { isAxiosError } from 'axios';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -120,6 +119,7 @@ export default function GuestCatalogScreen() {
         <ImageBackground
           source={BG_IMAGE}
           resizeMode="cover"
+          imageStyle={styles.backgroundImage}
           style={StyleSheet.absoluteFill}
         >
           <View style={styles.bgVeil} />
@@ -130,7 +130,7 @@ export default function GuestCatalogScreen() {
             colors={['#F7EFE5', '#F3E6DD', '#F2E3EA']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
+            style={[StyleSheet.absoluteFill, { opacity: 0.22 }]}
           />
           <View pointerEvents="none" style={styles.fallbackBlobTop} />
           <View pointerEvents="none" style={styles.fallbackBlobBottom} />
@@ -205,8 +205,9 @@ export default function GuestCatalogScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AUTH.fallbackBg,
+    backgroundColor: 'transparent',
   },
+  backgroundImage: { opacity: 0.42 },
 
   /* ---- Background fallback (only shown when BG_IMAGE is undefined) ---- */
   bgVeil: {
@@ -238,6 +239,7 @@ const styles = StyleSheet.create({
 
   safeArea: {
     flex: 1,
+    zIndex: 2,
   },
   gridContent: {
     paddingHorizontal: theme.spacing.md,

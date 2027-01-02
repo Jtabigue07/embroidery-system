@@ -8,7 +8,6 @@ import {
   Alert,
   Image,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -16,6 +15,8 @@ import {
   View,
 } from 'react-native';
 import AdminHeader from '../../../components/AdminHeader';
+import AdminGlassCard from '../../../components/AdminGlassCard';
+import AdminPressable from '../../../components/AdminPressable';
 import DesignForm from '../../../components/DesignForm';
 import { theme } from '../../../constants/theme';
 import { createDesign } from '../../../services/designService';
@@ -248,43 +249,36 @@ export default function CreateDesignScreen() {
     <View style={styles.container}>
       <AdminHeader title="Create Design" />
       <View style={styles.imageActions}>
-        <Pressable
+        <AdminPressable
           accessibilityRole="button"
           disabled={loading}
           onPress={() => void pickFromGallery()}
-          style={({ pressed }) => [
-            styles.imageAction,
-            pressed && styles.pressed,
-          ]}
+          style={styles.imageAction}
         >
           <Feather name="image" size={16} color={theme.colors.primary} />
           <Text style={styles.imageActionText}>Pick from Gallery</Text>
-        </Pressable>
-        <Pressable
+        </AdminPressable>
+        <AdminPressable
           accessibilityRole="button"
           disabled={loading}
           onPress={() => void takePhoto()}
-          style={({ pressed }) => [
-            styles.imageAction,
-            pressed && styles.pressed,
-          ]}
+          style={styles.imageAction}
         >
           <Feather name="camera" size={16} color={theme.colors.primary} />
           <Text style={styles.imageActionText}>Take a Photo</Text>
-        </Pressable>
-        <Pressable
+        </AdminPressable>
+        <AdminPressable
           accessibilityRole="button"
           disabled={loading}
           onPress={() => void pickFromGallery(true)}
-          style={({ pressed }) => [
+          style={[
             styles.imageAction,
             uploadMode === 'bulk' && styles.imageActionSelected,
-            pressed && styles.pressed,
           ]}
         >
           <Feather name="copy" size={16} color={theme.colors.primary} />
           <Text style={styles.imageActionText}>Bulk Upload</Text>
-        </Pressable>
+        </AdminPressable>
       </View>
 
       {uploadMode === 'single' ? (
@@ -301,6 +295,7 @@ export default function CreateDesignScreen() {
           contentContainerStyle={styles.bulkContent}
           keyboardShouldPersistTaps="handled"
         >
+          <AdminGlassCard>
           <Text style={styles.bulkHeading}>
             Selected images ({bulkImages.length})
           </Text>
@@ -313,7 +308,7 @@ export default function CreateDesignScreen() {
               <Text style={styles.fileName} numberOfLines={1}>
                 {image.fileName || `Image ${index + 1}`}
               </Text>
-              <Pressable
+              <AdminPressable
                 accessibilityRole="button"
                 accessibilityLabel={`Remove image ${index + 1}`}
                 disabled={loading}
@@ -325,7 +320,7 @@ export default function CreateDesignScreen() {
                 style={styles.removeImageButton}
               >
                 <Feather name="x" size={18} color={theme.colors.slate} />
-              </Pressable>
+              </AdminPressable>
             </View>
           ))}
 
@@ -352,15 +347,11 @@ export default function CreateDesignScreen() {
             dimensions default to 100 × 100 mm.
           </Text>
 
-          <Pressable
+          <AdminPressable
             accessibilityRole="button"
             disabled={loading || bulkImages.length === 0}
             onPress={() => void handleBulkUpload()}
-            style={({ pressed }) => [
-              styles.submitButton,
-              (pressed || loading || bulkImages.length === 0) &&
-                styles.pressed,
-            ]}
+            style={styles.submitButton}
           >
             {loading ? (
               <View style={styles.progressRow}>
@@ -374,7 +365,8 @@ export default function CreateDesignScreen() {
                 Upload {bulkImages.length} Images
               </Text>
             )}
-          </Pressable>
+          </AdminPressable>
+          </AdminGlassCard>
         </ScrollView>
       )}
     </View>
@@ -391,7 +383,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.xs,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'rgba(255, 245, 248, 0.42)',
   },
   imageAction: {
     minHeight: 42,
@@ -416,12 +408,9 @@ const styles = StyleSheet.create({
     fontFamily: theme.fonts.semiBold,
     fontSize: theme.fontSizes.micro,
   },
-  pressed: {
-    opacity: 0.75,
-  },
   bulkScroll: {
     flex: 1,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   bulkContent: {
     padding: theme.spacing.md,
@@ -441,9 +430,9 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.sm,
     padding: theme.spacing.xs,
     borderWidth: 1,
-    borderColor: theme.colors.primarySoft,
+    borderColor: 'rgba(255,255,255,0.65)',
     borderRadius: theme.radius.md,
-    backgroundColor: theme.colors.canvas,
+    backgroundColor: 'rgba(255,255,255,0.7)',
   },
   thumbnail: {
     width: 52,

@@ -155,7 +155,8 @@ export default function ProfileScreen() {
     <View style={styles.root}>
       <LinearGradient
         colors={theme.gradients.page}
-        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}
       />
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <Text style={styles.heading}>Profile</Text>
@@ -335,8 +336,8 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  safeArea: { flex: 1 },
+  root: { flex: 1, backgroundColor: 'transparent' },
+  safeArea: { flex: 1, zIndex: 2 },
   heading: {
     marginHorizontal: 20,
     marginTop: 16,

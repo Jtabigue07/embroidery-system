@@ -16,7 +16,7 @@ export default function AdminLayout() {
           backgroundColor: theme.colors.canvas,
         },
         sceneStyle: {
-          backgroundColor: theme.colors.canvas,
+          backgroundColor: 'transparent',
         },
       }}
     >

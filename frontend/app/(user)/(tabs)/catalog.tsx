@@ -319,7 +319,8 @@ export default function CatalogScreen() {
     <View style={styles.root}>
       <LinearGradient
         colors={theme.gradients.page}
-        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}
       />
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         {showingOfflineCache ? (
@@ -410,8 +411,8 @@ export default function CatalogScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  safeArea: { flex: 1 },
+  root: { flex: 1, backgroundColor: 'transparent' },
+  safeArea: { flex: 1, zIndex: 2 },
   offlineBanner: {
     alignItems: 'center',
     paddingHorizontal: theme.spacing.md,

@@ -1,6 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import {
   Image,
   ImageBackground,
@@ -11,10 +12,10 @@ import {
 } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import SwipeToLogin from '../components/SwipeToLogin';
 import { theme } from '../constants/theme';
 
 const AUTH = {
-  buttonGradient: ['#F5A3B8', '#B79CE8'] as const,
   card: 'rgba(255, 255, 255, 0.85)',
   cardBorder: 'rgba(255, 255, 255, 0.65)',
   heading: '#1A1A1A',
@@ -43,12 +44,12 @@ try {
 export default function LandingScreen() {
   const router = useRouter();
 
-  // Read + immediately set the flag. First render: true → animate.
-  // Every subsequent mount (back from login, auth refresh, etc.): false → no animation.
   const shouldAnimate = !hasAnimatedLogo;
-  if (shouldAnimate) {
-    hasAnimatedLogo = true;
-  }
+  useEffect(() => {
+    if (shouldAnimate) {
+      hasAnimatedLogo = true;
+    }
+  }, [shouldAnimate]);
 
   return (
     <View style={styles.root}>
@@ -56,6 +57,7 @@ export default function LandingScreen() {
         <ImageBackground
           source={BG_IMAGE}
           resizeMode="cover"
+          imageStyle={styles.backgroundImage}
           style={StyleSheet.absoluteFill}
         >
           <View style={styles.bgVeil} />
@@ -66,14 +68,18 @@ export default function LandingScreen() {
             colors={['#F7EFE5', '#F3E6DD', '#F2E3EA']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { opacity: 0.22 }]}
           />
           <View pointerEvents="none" style={styles.fallbackBlobTop} />
           <View pointerEvents="none" style={styles.fallbackBlobBottom} />
         </>
       )}
 
-      <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
+      <SafeAreaView
+        style={styles.safeArea}
+        edges={['top', 'bottom']}
+      >
         <View style={styles.mainContent}>
           <View style={styles.card}>
             {/* Logo — animates on first launch only */}
@@ -104,25 +110,7 @@ export default function LandingScreen() {
               Embroidery Catalog &amp; Stitch Viewer
             </Text>
 
-            {/* Primary action */}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Login"
-              onPress={() => router.push('/login')}
-              style={({ pressed }) => [
-                styles.primaryWrap,
-                pressed && styles.pressed,
-              ]}
-            >
-              <LinearGradient
-                colors={AUTH.buttonGradient}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.primaryButton}
-              >
-                <Text style={styles.primaryButtonText}>Login</Text>
-              </LinearGradient>
-            </Pressable>
+            <SwipeToLogin onComplete={() => router.push('/login')} />
           </View>
         </View>
 
@@ -147,7 +135,10 @@ export default function LandingScreen() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: AUTH.fallbackBg,
+    backgroundColor: 'transparent',
+  },
+  backgroundImage: {
+    opacity: 0.42,
   },
   bgVeil: {
     position: 'absolute',
@@ -176,7 +167,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(183, 156, 232, 0.25)',
   },
 
-  safeArea: { flex: 1 },
+  safeArea: { flex: 1, zIndex: 2 },
   mainContent: {
     flex: 1,
     alignItems: 'center',
@@ -250,28 +241,6 @@ const styles = StyleSheet.create({
     color: AUTH.subtitle,
     textAlign: 'center',
     marginBottom: 26,
-  },
-
-  primaryWrap: {
-    width: '100%',
-    borderRadius: theme.radius.full,
-    overflow: 'hidden',
-    shadowColor: '#C98FB5',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.32,
-    shadowRadius: 18,
-    elevation: 8,
-  },
-  primaryButton: {
-    height: 56,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.radius.full,
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontFamily: theme.fonts.bold,
-    fontSize: theme.fontSizes.body,
   },
 
   pressed: { opacity: 0.8 },

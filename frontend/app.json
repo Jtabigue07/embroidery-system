@@ -12,6 +12,7 @@
     },
     "android": {
       "package": "com.jhaytabigue07.embroiderypro",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/logo.png",

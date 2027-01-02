@@ -5,10 +5,12 @@ import {
   Alert,
   Image,
   Pressable,
+  Platform,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { BlurView } from 'expo-blur';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -25,9 +27,16 @@ import HeartButton from './HeartButton';
 type DesignCardProps = {
   design: Design;
   onPress: () => void;
+  glass?: boolean;
+  showFavorite?: boolean;
 };
 
-function DesignCardComponent({ design, onPress }: DesignCardProps) {
+function DesignCardComponent({
+  design,
+  onPress,
+  glass = false,
+  showFavorite = true,
+}: DesignCardProps) {
   const { user, updateFavorites } = useAuth();
   const [imageFailed, setImageFailed] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
@@ -41,15 +50,15 @@ function DesignCardComponent({ design, onPress }: DesignCardProps) {
   }));
 
   const handlePressIn = () => {
-    scale.value = withTiming(0.97, { duration: 100 });
+    scale.set(withTiming(0.97, { duration: 100 }));
   };
 
   const handlePressOut = () => {
-    scale.value = withSpring(1, {
+    scale.set(withSpring(1, {
       damping: 14,
       stiffness: 220,
       mass: 0.6,
-    });
+    }));
   };
 
   const handleToggleFavorite = async () => {
@@ -85,9 +94,28 @@ function DesignCardComponent({ design, onPress }: DesignCardProps) {
           android_ripple={{ color: 'rgba(233,30,99,0.12)' }}
           style={({ pressed }) => [
             styles.card,
+            glass && styles.glassCard,
+            glass && Platform.OS !== 'ios' && styles.glassCardAndroid,
             pressed && styles.cardPressed,
           ]}
         >
+          {glass && Platform.OS === 'ios' ? (
+            <BlurView
+              intensity={38}
+              tint="light"
+              style={StyleSheet.absoluteFill}
+            />
+          ) : null}
+          {glass ? (
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                styles.glassTint,
+                Platform.OS !== 'ios' && styles.glassTintAndroid,
+              ]}
+            />
+          ) : null}
           {design.imageUrl && !imageFailed ? (
             <Image
               source={{ uri: design.imageUrl }}
@@ -101,7 +129,12 @@ function DesignCardComponent({ design, onPress }: DesignCardProps) {
             </View>
           )}
 
-          <View style={styles.details}>
+          <View
+            style={[
+              styles.details,
+              !showFavorite && styles.detailsWithoutFavorite,
+            ]}
+          >
             <Text style={styles.title} numberOfLines={1}>
               {design.title}
             </Text>
@@ -134,16 +167,17 @@ function DesignCardComponent({ design, onPress }: DesignCardProps) {
         </Pressable>
       </Animated.View>
 
-      {/* Heart — sibling of card, uses HeartButton */}
-      <View style={styles.heartWrap} pointerEvents="box-none">
-        <HeartButton
-          isFavorite={isFavorite}
-          loading={isUpdating}
-          onPress={handleToggleFavorite}
-          size={16}
-          style={styles.heartButton}
-        />
-      </View>
+      {showFavorite ? (
+        <View style={styles.heartWrap} pointerEvents="box-none">
+          <HeartButton
+            isFavorite={isFavorite}
+            loading={isUpdating}
+            onPress={handleToggleFavorite}
+            size={16}
+            style={styles.heartButton}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -165,6 +199,21 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     ...theme.shadows.card,
   },
+  glassCard: {
+    position: 'relative',
+    backgroundColor: 'rgba(255,255,255,0.66)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.65)',
+  },
+  glassCardAndroid: {
+    backgroundColor: 'rgba(255,255,255,0.86)',
+  },
+  glassTint: {
+    backgroundColor: 'rgba(255,255,255,0.34)',
+  },
+  glassTintAndroid: {
+    backgroundColor: 'rgba(255,255,255,0.14)',
+  },
   cardPressed: {
     opacity: 0.92,
   },
@@ -182,6 +231,9 @@ const styles = StyleSheet.create({
     flex: 1,
     marginLeft: 12,
     paddingRight: 36,
+  },
+  detailsWithoutFavorite: {
+    paddingRight: 0,
   },
   title: {
     color: theme.colors.ink,

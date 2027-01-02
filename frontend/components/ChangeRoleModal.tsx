@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import axios from 'axios';
+import AdminGlassCard from './AdminGlassCard';
+import AdminPressable from './AdminPressable';
 import { theme } from '../constants/theme';
 import {
   updateUserRole,
@@ -32,10 +33,6 @@ export default function ChangeRoleModal({
 }: ChangeRoleModalProps) {
   const [role, setRole] = useState<UserRole>(currentRole);
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (visible) setRole(currentRole);
-  }, [visible, currentRole, userId]);
 
   const save = async () => {
     if (role === currentRole) {
@@ -67,12 +64,12 @@ export default function ChangeRoleModal({
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={styles.card}>
+        <AdminGlassCard contentStyle={styles.cardContent}>
           <Text style={styles.title}>Change Role</Text>
           <Text style={styles.description}>Choose the account role.</Text>
           <View style={styles.options}>
             {(['user', 'admin'] as const).map((option) => (
-              <Pressable
+              <AdminPressable
                 key={option}
                 accessibilityRole="radio"
                 accessibilityState={{ selected: role === option }}
@@ -99,18 +96,18 @@ export default function ChangeRoleModal({
                 >
                   {option === 'admin' ? 'Admin' : 'User'}
                 </Text>
-              </Pressable>
+              </AdminPressable>
             ))}
           </View>
           <View style={styles.actions}>
-            <Pressable
+            <AdminPressable
               onPress={onClose}
               disabled={loading}
               style={[styles.button, styles.cancelButton]}
             >
               <Text style={styles.cancelText}>Cancel</Text>
-            </Pressable>
-            <Pressable
+            </AdminPressable>
+            <AdminPressable
               onPress={() => void save()}
               disabled={loading}
               style={[styles.button, styles.primaryButton]}
@@ -120,9 +117,9 @@ export default function ChangeRoleModal({
               ) : (
                 <Text style={styles.primaryText}>Save</Text>
               )}
-            </Pressable>
+            </AdminPressable>
           </View>
-        </View>
+        </AdminGlassCard>
       </View>
     </Modal>
   );
@@ -135,10 +132,8 @@ const styles = StyleSheet.create({
     padding: 22,
     backgroundColor: 'rgba(26,26,26,0.45)',
   },
-  card: {
+  cardContent: {
     padding: 20,
-    borderRadius: 16,
-    backgroundColor: theme.colors.canvas,
   },
   title: {
     color: theme.colors.ink,

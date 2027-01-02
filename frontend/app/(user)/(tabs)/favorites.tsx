@@ -89,7 +89,8 @@ export default function FavoritesScreen() {
     <View style={styles.root}>
       <LinearGradient
         colors={theme.gradients.page}
-        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}
       />
       <SafeAreaView edges={['top']} style={styles.safeArea}>
         <View style={styles.header}>
@@ -131,8 +132,8 @@ export default function FavoritesScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: theme.colors.background },
-  safeArea: { flex: 1 },
+  root: { flex: 1, backgroundColor: 'transparent' },
+  safeArea: { flex: 1, zIndex: 2 },
   header: {
     paddingHorizontal: 20,
     paddingTop: 16,

@@ -225,7 +225,7 @@ export default function DesignDetailScreen() {
       <View style={styles.loadingScreen}>
         <LinearGradient
           colors={theme.gradients.page}
-          style={StyleSheet.absoluteFill}
+          style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}
         />
         <ScrollView
           contentContainerStyle={[
@@ -262,7 +262,8 @@ export default function DesignDetailScreen() {
     <View style={styles.container}>
       <LinearGradient
         colors={theme.gradients.page}
-        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { opacity: 0.2 }]}
       />
 
       {/* Floating header */}
@@ -492,7 +493,7 @@ export default function DesignDetailScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   scrollView: { flex: 1 },
   content: { flexGrow: 1 },
@@ -594,11 +595,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   title: {
-    marginBottom: 18,
+    alignSelf: 'center',
+    width: '100%',
+    flexShrink: 1,
+    flexWrap: 'wrap',
+    marginBottom: 20,
+    paddingHorizontal: 2,
     color: theme.colors.ink,
     fontFamily: theme.fonts.extraBold,
     fontSize: 26,
+    lineHeight: 32,
     letterSpacing: -0.3,
+    textAlign: 'center',
   },
 
   /* ---------------- Stats ---------------- */
@@ -771,11 +779,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   loadingScreen: {
     flex: 1,
-    backgroundColor: theme.colors.surfaceSoft,
+    backgroundColor: 'transparent',
   },
   loadingContent: {
     paddingHorizontal: 18,

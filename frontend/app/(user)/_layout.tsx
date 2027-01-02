@@ -7,6 +7,7 @@ export default function UserLayout() {
       screenOptions={{
         headerTintColor: theme.colors.primary,
         headerBackTitle: 'Back',
+        contentStyle: { backgroundColor: 'transparent' },
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

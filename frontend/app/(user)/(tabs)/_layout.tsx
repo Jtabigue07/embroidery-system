@@ -1,6 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
 import UserTabBar from '../../../components/UserTabBar';
-import { theme } from '../../../constants/theme';
 
 export default function UserTabsLayout() {
   return (
@@ -8,7 +7,7 @@ export default function UserTabsLayout() {
       tabBar={(props) => <UserTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: theme.colors.background },
+        sceneStyle: { backgroundColor: 'transparent' },
       }}
     >
       <Tabs.Screen name="catalog" options={{ title: 'Catalog' }} />
